@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>餐廳訂單系統 ── 資料庫示範（HTML 版）</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Microsoft JhengHei","PingFang TC",sans-serif;background:#EDF1F7;color:#1A202C;font-size:14px}
+a{color:#2B6CB0;text-decoration:none}
+/* ===== 頂欄 ===== */
+.topbar{background:#1A365D;color:#fff;padding:0 20px;display:flex;align-items:center;
+        height:56px;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.logo{font-size:17px;font-weight:700;margin-right:24px}
+.logo span{color:#90C2DF}
+.tabs{display:flex;gap:2px;flex:1;overflow-x:auto}
+.tab{padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13.5px;white-space:nowrap;
+     transition:.15s;border:none;background:none;color:#CBD5E0;font-family:inherit}
+.tab:hover{background:#2D3748;color:#fff}
+.tab.active{background:#2B6CB0;color:#fff;font-weight:600}
+.userbox{display:flex;align-items:center;gap:10px;font-size:13px;margin-left:16px}
+.badge-role{background:rgba(255,255,255,.18);padding:3px 10px;border-radius:11px;font-weight:600}
+.btn-logout{background:#2D3748;border:none;color:#CBD5E0;padding:6px 12px;border-radius:6px;
+            cursor:pointer;font-family:inherit;font-size:12.5px}
+.btn-logout:hover{background:#4A5568;color:#fff}
+/* ===== 版面 ===== */
+.wrap{padding:20px 24px;max-width:1500px;margin:0 auto}
+.page{display:none}
+.page.active{display:block}
+h1{font-size:22px;color:#1A365D;margin-bottom:6px}
+h2{font-size:16px;color:#1A365D;margin:22px 0 10px;padding-left:10px;border-left:4px solid #2B6CB0}
+.sub{color:#718096;font-size:13px;margin-bottom:16px}
+.card{background:#fff;border-radius:10px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,.05);margin-bottom:16px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+/* ===== 統計卡 ===== */
+.stat{background:#fff;border-radius:10px;padding:16px 18px;border-left:4px solid #2B6CB0;
+      box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.stat .k{font-size:12px;color:#718096;margin-bottom:4px}
+.stat .v{font-size:26px;font-weight:700;color:#1A365D;line-height:1.1}
+.stat .u{font-size:12px;color:#A0AEC0;margin-left:3px}
+/* ===== 表格 ===== */
+.tbl-wrap{background:#fff;border-radius:10px;overflow:auto;max-height:600px;
+          box-shadow:0 1px 4px rgba(0,0,0,.05)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#2D3748;color:#E2E8F0;padding:10px 12px;text-align:left;font-weight:600;
+   position:sticky;top:0;z-index:2;white-space:nowrap;font-size:12.5px}
+td{padding:9px 12px;border-bottom:1px solid #EDF2F7;white-space:nowrap}
+tr:hover td{background:#F7FAFC}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pk{color:#B83280;font-weight:700}
+.fk{color:#2B6CB0;font-weight:600}
+.null{color:#CBD5E0;font-style:italic}
+/* ===== 徽章 ===== */
+.b{display:inline-block;padding:2px 9px;border-radius:10px;font-size:11.5px;font-weight:600}
+.b-pend{background:#FEF3C7;color:#92400E}
+.b-ready{background:#DBEAFE;color:#1E40AF}
+.b-done{background:#D1FAE5;color:#065F46}
+.b-cancel{background:#FEE2E2;color:#991B1B}
+.b-ok{background:#D1FAE5;color:#065F46}
+.b-fail{background:#FEE2E2;color:#991B1B}
+.b-refund{background:#FEF3C7;color:#92400E}
+.b-gray{background:#EDF2F7;color:#4A5568}
+/* ===== 表單 ===== */
+label{display:block;font-size:12.5px;color:#4A5568;margin-bottom:5px;font-weight:600}
+input,select{width:100%;padding:9px 11px;border:1px solid #CBD5E0;border-radius:7px;
+             font-family:inherit;font-size:13.5px;outline:none}
+input:focus,select:focus{border-color:#2B6CB0;box-shadow:0 0 0 3px rgba(43,108,176,.12)}
+.btn{background:#2B6CB0;color:#fff;border:none;padding:10px 18px;border-radius:7px;
+     cursor:pointer;font-family:inherit;font-size:13.5px;font-weight:600;transition:.15s}
+.btn:hover{background:#2C5282}
+.btn:disabled{background:#A0AEC0;cursor:not-allowed}
+.btn-sm{padding:6px 12px;font-size:12.5px}
+.btn-green{background:#2F855A}.btn-green:hover{background:#276749}
+.btn-amber{background:#B7791F}.btn-amber:hover{background:#975A16}
+.btn-red{background:#9B2C2C}.btn-red:hover{background:#822727}
+.btn-ghost{background:#EDF2F7;color:#2D3748}.btn-ghost:hover{background:#E2E8F0}
+/* ===== 提示 ===== */
+.flash{padding:11px 16px;border-radius:8px;margin-bottom:14px;font-size:13.5px;font-weight:600}
+.flash-ok{background:#D1FAE5;color:#065F46;border-left:4px solid #2F855A}
+.flash-err{background:#FEE2E2;color:#991B1B;border-left:4px solid #9B2C2C}
+.flash-info{background:#DBEAFE;color:#1E40AF;border-left:4px solid #2B6CB0}
+/* ===== 訂單卡 ===== */
+.order-card{background:#fff;border-radius:10px;padding:16px;margin-bottom:12px;
+            border-left:4px solid #2B6CB0;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.order-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;
+            padding-bottom:10px;border-bottom:1px dashed #E2E8F0}
+.qnum{font-size:20px;font-weight:700;color:#1A365D;letter-spacing:1px}
+.order-meta{font-size:12px;color:#718096;margin-top:3px}
+.items{font-size:13px;line-height:1.8}
+.items .it{display:flex;justify-content:space-between;padding:3px 0}
+.mono{font-family:Consolas,"Courier New",monospace}
+/* ===== SQL 追蹤 ===== */
+.sqlbox{background:#1A202C;border-radius:10px;padding:14px;max-height:300px;overflow:auto;
+        font-family:Consolas,monospace;font-size:12px;line-height:1.7}
+.sqlbox .lbl{color:#90CDF4}
+.sqlbox .sql{color:#9AE6B4;white-space:pre-wrap}
+.sqlbox .prm{color:#FBD38D}
+.sqlbox .ms{color:#718096;font-size:11px}
+/* ===== 側欄（資料庫） ===== */
+.dblayout{display:flex;gap:16px;align-items:flex-start}
+.dbside{width:210px;flex-shrink:0;background:#1A202C;border-radius:10px;padding:10px 0;
+        position:sticky;top:76px;max-height:calc(100vh - 100px);overflow:auto}
+.dbside .h{font-size:11px;color:#718096;padding:0 16px 8px;font-weight:600;letter-spacing:.5px}
+.dbside a{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;
+          color:#CBD5E0;font-size:13px}
+.dbside a:hover{background:#2D3748;color:#fff}
+.dbside a.on{background:#2B6CB0;color:#fff;font-weight:600}
+.dbside .cnt{font-size:10.5px;background:rgba(255,255,255,.15);padding:1px 7px;border-radius:9px}
+.dbside .dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:7px}
+.dbm{flex:1;min-width:0}
+/* ===== 登入 ===== */
+.login-box{max-width:400px;margin:80px auto;background:#fff;border-radius:14px;
+           padding:32px;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+.login-box h1{text-align:center;margin-bottom:4px}
+.login-box .sub{text-align:center}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:18px}
+.role-btn{padding:11px;border:2px solid #E2E8F0;border-radius:9px;background:#fff;
+          cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;color:#2D3748;
+          transition:.15s;text-align:center}
+.role-btn:hover{border-color:#2B6CB0;background:#EBF4FF}
+.perm-row{display:flex;justify-content:space-between;padding:7px 0;font-size:13px;
+          border-bottom:1px solid #EDF2F7}
+.yes{color:#2F855A;font-weight:700}
+.no{color:#CBD5E0}
+.pager{display:flex;gap:6px;align-items:center;margin-top:12px;font-size:13px}
+.pager button{padding:5px 11px;border-radius:6px;border:1px solid #E2E8F0;background:#fff;
+              cursor:pointer;color:#2B6CB0;font-family:inherit}
+.pager button:disabled{color:#CBD5E0;cursor:not-allowed}
+.pager .cur{background:#2B6CB0;color:#fff;border-color:#2B6CB0}
+</style>
+</head>
+<body>
+
+<!-- ================= 頂欄 ================= -->
+<div class="topbar">
+  <div class="logo">🍜 餐廳訂單管理<span> v1.0</span></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="userbox">
+    <span id="userName">—</span>
+    <span class="badge-role" id="userRole">—</span>
+    <button class="btn-logout" onclick="logout()">登出</button>
+  </div>
+</div>
+
+<!-- ================= 登入頁 ================= -->
+<div id="pageLogin">
+  <div class="login-box">
+    <h1>🍜 餐廳訂單管理</h1>
+    <p class="sub">香港中學文憑考試 ICT 校本評核　資料庫示範</p>
+    <div id="loginMsg"></div>
+    <p style="font-size:12.5px;color:#718096;margin:18px 0 8px;font-weight:600">選擇角色登入：</p>
+    <div class="roles">
+      <button class="role-btn" onclick="login('MGR')">👔 經理 MGR</button>
+      <button class="role-btn" onclick="login('KITCHEN')">👨‍🍳 廚房 KITCHEN</button>
+      <button class="role-btn" onclick="login('COUNTER')">🧑‍💼 前檯 COUNTER</button>
+      <button class="role-btn" onclick="login('CUSTOMER')">🎓 顧客 CUSTOMER</button>
+    </div>
+    <p style="font-size:12px;color:#A0AEC0;margin-top:20px;line-height:1.7">
+      本示範以瀏覽器 localStorage 模擬資料庫，資料為真實 MySQL 匯出。<br>
+      重新整理不會遺失，按「重置」可還原初始資料。
+    </p>
+  </div>
+</div>
+
+<!-- ================= 主內容 ================= -->
+<div class="wrap" id="mainWrap" style="display:none">
+
+  <!-- ---------- 總覽 ---------- -->
+  <div class="page" id="pageDashboard">
+    <h1>總覽</h1>
+    <p class="sub" id="dashSub"></p>
+    <div class="grid g4" id="dashStats"></div>
+    <h2>最近訂單</h2>
+    <div class="tbl-wrap"><table id="dashOrders"></table></div>
+    <h2>⚠ 缺貨警示</h2>
+    <div class="tbl-wrap"><table id="dashLow"></table></div>
+  </div>
+
+  <!-- ---------- 落單 ---------- -->
+  <div class="page" id="pageOrder">
+    <h1>顧客落單</h1>
+    <p class="sub">選擇餐點 → 系統自動計算總額 → 寫入訂單（模擬資料庫交易）</p>
+    <div class="grid g2">
+      <div class="card">
+        <h2 style="margin-top:0">① 選擇餐點</h2>
+        <div id="menuList"></div>
+      </div>
+      <div>
+        <div class="card">
+          <h2 style="margin-top:0">② 購物車</h2>
+          <div id="cartBox"></div>
+          <div style="margin-top:14px;padding-top:14px;border-top:1px solid #E2E8F0">
+            <label>外賣 / 堂食</label>
+            <select id="ordTakeaway"><option value="1">外賣</option><option value="0">堂食</option></select>
+            <label style="margin-top:10px">備註</label>
+            <input id="ordNotes" placeholder="例如：走汁、少辣">
+            <div style="display:flex;justify-content:space-between;align-items:center;
+                        margin:14px 0;font-size:16px">
+              <span style="font-weight:600">總額</span>
+              <span style="font-size:22px;font-weight:700;color:#2F855A" id="cartTotal">$0.00</span>
+            </div>
+            <button class="btn" style="width:100%" onclick="placeOrder()">確認落單</button>
+          </div>
+        </div>
+        <div class="card" id="orderResult" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---------- 廚房 ---------- -->
+  <div class="page" id="pageKitchen">
+    <h1>廚房出餐</h1>
+    <p class="sub">依 FIFO（先到先做）排序　·　狀態單向流轉：待製作 → 可取餐</p>
+    <div id="kitchenList"></div>
+  </div>
+
+  <!-- ---------- 報表 ---------- -->
+  <div class="page" id="pageReport">
+    <h1>報表分析</h1>
+    <p class="sub">對應報告書第 10 章的 SQL 聚合分析（以 JavaScript 模擬 GROUP BY）</p>
+    <div class="grid g2">
+      <div>
+        <h2>① 促銷成效（LEFT JOIN）</h2>
+        <div class="tbl-wrap"><table id="repPromo"></table></div>
+      </div>
+      <div>
+        <h2>② 熱門餐點排行（SUM + ORDER BY）</h2>
+        <div class="tbl-wrap"><table id="repRank"></table></div>
+      </div>
+    </div>
+    <h2>③ 每日營業額（GROUP BY DATE）</h2>
+    <div class="tbl-wrap"><table id="repDaily"></table></div>
+    <h2>④ 訂單狀態樞紐（CASE WHEN）</h2>
+    <div class="grid g4" id="repPivot" style="margin-bottom:16px"></div>
+  </div>
+
+  <!-- ---------- 資料庫瀏覽 ---------- -->
+  <div class="page" id="pageDB">
+    <h1>資料庫瀏覽</h1>
+    <p class="sub">直接檢視 11 個資料表的內容（資料來自真實 MySQL 匯出）</p>
+    <div class="dblayout">
+      <div class="dbside" id="dbSide"></div>
+      <div class="dbm">
+        <div class="card" id="dbInfo"></div>
+        <div class="tbl-wrap"><table id="dbTable"></table></div>
+        <div class="pager" id="dbPager"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ---------- 權限 ---------- -->
+  <div class="page" id="pagePerm">
+    <h1>權限與稽核</h1>
+    <p class="sub">以 PERMISSION 表的 7 個 can_* 布林欄位控制角色權限</p>
+    <div class="grid g2">
+      <div class="card"><h2 style="margin-top:0">我的權限</h2><div id="permBox"></div></div>
+      <div class="card"><h2 style="margin-top:0">PERMISSION 表內容</h2>
+        <div class="tbl-wrap" style="max-height:360px"><table id="permTable"></table></div>
+      </div>
+    </div>
+    <h2>稽核日誌</h2>
+    <div class="sqlbox" id="auditLog"></div>
+  </div>
+
+  <!-- ---------- SQL 追蹤 ---------- -->
+  <div class="page" id="pageSQL">
+    <h1>SQL 追蹤</h1>
+    <p class="sub">本頁顯示每個操作在真實系統中會執行的 SQL 語句</p>
+    <div class="sqlbox" id="sqlLog"></div>
+    <div style="margin-top:14px">
+      <button class="btn btn-ghost btn-sm" onclick="clearSqlLog()">清除記錄</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+//  內嵌的真實資料（從 MySQL 匯出）
+// ============================================================
+const SEED = {"PERMISSION":[{"premission_id":"PR-001","role_name":"Member","can_place_order":"1","can_view_history":"1","can_use_promo":"1","can_view_sales":"0","can_update_order":"0","can_modify_menu":"0","can_manage_stock":"0"},{"premission_id":"PR-002","role_name":"Kitchen","can_place_order":"0","can_view_history":"0","can_use_promo":"0","can_view_sales":"0","can_update_order":"1","can_modify_menu":"0","can_manage_stock":"0"},{"premission_id":"PR-003","role_name":"Counter","can_place_order":"1","can_view_history":"0","can_use_promo":"1","can_view_sales":"0","can_update_order":"1","can_modify_menu":"0","can_manage_stock":"0"},{"premission_id":"PR-004","role_name":"Manager","can_place_order":"0","can_view_history":"0","can_use_promo":"0","can_view_sales":"1","can_update_order":"1","can_modify_menu":"1","can_manage_stock":"1"},{"premission_id":"PR-099","role_name":"Blacklisted","can_place_order":"0","can_view_history":"0","can_use_promo":"0","can_view_sales":"0","can_update_order":"0","can_modify_menu":"0","can_manage_stock":"0"}],"SUPPLIER":[{"supplier_id":"SUP-001","supplier_name":"新界蔬菜批發有限公司","contact_phone":"24123456"},{"supplier_id":"SUP-002","supplier_name":"日本食品入口商","contact_phone":"27556677"},{"supplier_id":"SUP-003","supplier_name":"九龍凍肉公司","contact_phone":"23889900"},{"supplier_id":"SUP-004","supplier_name":"香港海鮮批發中心","contact_phone":"25478912"},{"supplier_id":"SUP-005","supplier_name":"大埔農場直送","contact_phone":"26501234"},{"supplier_id":"SUP-006","supplier_name":"元朗家禽供應社","contact_phone":"24781234"},{"supplier_id":"SUP-007","supplier_name":"海運飲品批發","contact_phone":"28917654"},{"supplier_id":"SUP-008","supplier_name":"祥記調味品公司","contact_phone":"23901122"},{"supplier_id":"SUP-009","supplier_name":"錦田有機農莊","contact_phone":"24883344"},{"supplier_id":"SUP-010","supplier_name":"亞洲冷凍食品有限公司","contact_phone":"23456789"},{"supplier_id":"SUP-011","supplier_name":"西貢漁民合作社","contact_phone":"27912345"},{"supplier_id":"SUP-012","supplier_name":"荃灣米行","contact_phone":"24168899"}],"EMPLOYEE":[{"employee_id":"EMP-001","role":"MGR","is_active":"1"},{"employee_id":"EMP-002","role":"KITCHEN","is_active":"1"},{"employee_id":"EMP-003","role":"COUNTER","is_active":"1"},{"employee_id":"EMP-004","role":"KITCHEN","is_active":"0"},{"employee_id":"EMP-005","role":"KITCHEN","is_active":"1"},{"employee_id":"EMP-006","role":"COUNTER","is_active":"1"},{"employee_id":"EMP-007","role":"KITCHEN","is_active":"1"},{"employee_id":"EMP-008","role":"MGR","is_active":"1"},{"employee_id":"EMP-009","role":"COUNTER","is_active":"1"},{"employee_id":"EMP-010","role":"KITCHEN","is_active":"1"},{"employee_id":"EMP-011","role":"KITCHEN","is_active":"1"},{"employee_id":"EMP-012","role":"COUNTER","is_active":"1"},{"employee_id":"EMP-013","role":"KITCHEN","is_active":"0"},{"employee_id":"EMP-014","role":"COUNTER","is_active":"1"},{"employee_id":"EMP-015","role":"KITCHEN","is_active":"1"}],"CUSTOMER":[{"customer_id":"1","phone_number":"91234567","premission_id":"PR-001","registered_at":"2026-09-01 12:00:00"},{"customer_id":"2","phone_number":"98887777","premission_id":"PR-001","registered_at":"2026-09-05 18:30:00"},{"customer_id":"3","phone_number":"61234567","premission_id":"PR-099","registered_at":"2026-09-10 13:15:00"},{"customer_id":"4","phone_number":"62345678","premission_id":"PR-001","registered_at":"2026-08-05 20:44:00"},{"customer_id":"5","phone_number":"65432198","premission_id":"PR-001","registered_at":"2026-08-17 12:46:00"},{"customer_id":"6","phone_number":"61234500","premission_id":"PR-001","registered_at":"2026-09-10 14:31:00"},{"customer_id":"7","phone_number":"94567812","premission_id":"PR-001","registered_at":"2026-09-07 20:45:00"},{"customer_id":"8","phone_number":"56781234","premission_id":"PR-001","registered_at":"2026-08-24 20:17:00"},{"customer_id":"9","phone_number":"98761234","premission_id":"PR-001","registered_at":"2026-08-13 13:32:00"},{"customer_id":"10","phone_number":"54321678","premission_id":"PR-001","registered_at":"2026-09-14 16:15:00"},{"customer_id":"11","phone_number":"67890123","premission_id":"PR-001","registered_at":"2026-09-12 08:29:00"},{"customer_id":"12","phone_number":"69012345","premission_id":"PR-001","registered_at":"2026-09-02 10:24:00"},{"customer_id":"13","phone_number":"92345678","premission_id":"PR-001","registered_at":"2026-08-24 09:04:00"},{"customer_id":"14","phone_number":"61524336","premission_id":"PR-001","registered_at":"2026-08-11 14:12:00"},{"customer_id":"15","phone_number":"97654321","premission_id":"PR-001","registered_at":"2026-08-31 12:00:00"},{"customer_id":"16","phone_number":"53456789","premission_id":"PR-001","registered_at":"2026-10-25 14:41:00"},{"customer_id":"17","phone_number":"68912345","premission_id":"PR-001","registered_at":"2026-09-12 17:15:00"},{"customer_id":"18","phone_number":"90123456","premission_id":"PR-001","registered_at":"2026-09-28 19:43:00"},{"customer_id":"19","phone_number":"61239876","premission_id":"PR-001","registered_at":"2026-08-06 13:22:00"},{"customer_id":"20","phone_number":"97845123","premission_id":"PR-001","registered_at":"2026-10-22 09:37:00"},{"customer_id":"21","phone_number":"54512345","premission_id":"PR-001","registered_at":"2026-09-03 11:21:00"},{"customer_id":"22","phone_number":"66778899","premission_id":"PR-001","registered_at":"2026-08-03 20:25:00"},{"customer_id":"23","phone_number":"93456712","premission_id":"PR-001","registered_at":"2026-10-14 09:46:00"},{"customer_id":"24","phone_number":"62134567","premission_id":"PR-001","registered_at":"2026-10-26 20:53:00"},{"customer_id":"25","phone_number":"95876234","premission_id":"PR-001","registered_at":"2026-10-12 13:35:00"},{"customer_id":"26","phone_number":"57892345","premission_id":"PR-001","registered_at":"2026-09-04 15:03:00"},{"customer_id":"27","phone_number":"69012398","premission_id":"PR-001","registered_at":"2026-08-26 18:40:00"},{"customer_id":"28","phone_number":"91234500","premission_id":"PR-001","registered_at":"2026-08-12 11:25:00"},{"customer_id":"29","phone_number":"63456789","premission_id":"PR-001","registered_at":"2026-09-17 13:14:00"},{"customer_id":"30","phone_number":"96541234","premission_id":"PR-001","registered_at":"2026-09-12 13:51:00"},{"customer_id":"31","phone_number":"58712345","premission_id":"PR-001","registered_at":"2026-08-18 14:18:00"},{"customer_id":"32","phone_number":"61234890","premission_id":"PR-001","registered_at":"2026-08-01 16:17:00"},{"customer_id":"33","phone_number":"94561278","premission_id":"PR-001","registered_at":"2026-10-15 20:09:00"},{"customer_id":"34","phone_number":"62312345","premission_id":"PR-001","registered_at":"2026-09-17 10:49:00"},{"customer_id":"35","phone_number":"97812345","premission_id":"PR-001","registered_at":"2026-08-21 09:50:00"},{"customer_id":"36","phone_number":"50987654","premission_id":"PR-001","registered_at":"2026-08-10 12:56:00"},{"customer_id":"37","phone_number":"66771234","premission_id":"PR-001","registered_at":"2026-09-01 08:33:00"},{"customer_id":"38","phone_number":"96543210","premission_id":"PR-001","registered_at":"2026-09-24 20:03:00"},{"customer_id":"39","phone_number":"61278934","premission_id":"PR-001","registered_at":"2026-10-10 14:20:00"},{"customer_id":"40","phone_number":"94512367","premission_id":"PR-001","registered_at":"2026-10-18 15:52:00"}],"MENU_ITEM":[{"item_id":"ITM-001","item_name":"Teriyaki Chicken Rice Bowl 日式雞肉飯","unit_price":"55.00","is_available":"1"},{"item_id":"ITM-002","item_name":"Iced Lemon Tea 凍檸茶","unit_price":"18.00","is_available":"1"},{"item_id":"ITM-003","item_name":"Beef Curry Rice 咖喱牛肉飯","unit_price":"62.00","is_available":"1"},{"item_id":"ITM-004","item_name":"Hot Milk Tea 熱奶茶","unit_price":"16.00","is_available":"0"},{"item_id":"ITM-005","item_name":"叉燒飯 Char Siu Rice","unit_price":"52.00","is_available":"1"},{"item_id":"ITM-006","item_name":"燒鴨飯 Roast Duck Rice","unit_price":"58.00","is_available":"1"},{"item_id":"ITM-007","item_name":"白切雞飯 White Cut Chicken Rice","unit_price":"56.00","is_available":"1"},{"item_id":"ITM-008","item_name":"揚州炒飯 Yangzhou Fried Rice","unit_price":"54.00","is_available":"1"},{"item_id":"ITM-009","item_name":"干炒牛河 Beef Chow Fun","unit_price":"60.00","is_available":"1"},{"item_id":"ITM-010","item_name":"雲吞麵 Wonton Noodles","unit_price":"48.00","is_available":"1"},{"item_id":"ITM-011","item_name":"魚蛋粉 Fish Ball Noodles","unit_price":"44.00","is_available":"1"},{"item_id":"ITM-012","item_name":"星洲炒米 Singapore Noodles","unit_price":"56.00","is_available":"1"},{"item_id":"ITM-013","item_name":"海南雞飯 Hainanese Chicken Rice","unit_price":"66.00","is_available":"1"},{"item_id":"ITM-014","item_name":"瑞士汁雞翼 Swiss Sauce Wings","unit_price":"42.00","is_available":"1"},{"item_id":"ITM-015","item_name":"避風塘炒蟹 Crispy Crab","unit_price":"138.00","is_available":"1"},{"item_id":"ITM-016","item_name":"清蒸海斑 Steamed Grouper","unit_price":"168.00","is_available":"1"},{"item_id":"ITM-017","item_name":"椒鹽鮮魷 Salt & Pepper Squid","unit_price":"68.00","is_available":"1"},{"item_id":"ITM-018","item_name":"蒜蓉炒時蔬 Garlic Vegetables","unit_price":"38.00","is_available":"1"},{"item_id":"ITM-019","item_name":"例湯 Daily Soup","unit_price":"15.00","is_available":"1"},{"item_id":"ITM-020","item_name":"凍咖啡 Iced Coffee","unit_price":"20.00","is_available":"1"},{"item_id":"ITM-021","item_name":"檸檬水 Lemon Water","unit_price":"14.00","is_available":"1"},{"item_id":"ITM-022","item_name":"汽水 Soft Drink","unit_price":"12.00","is_available":"1"},{"item_id":"ITM-023","item_name":"芒果布甸 Mango Pudding","unit_price":"22.00","is_available":"1"},{"item_id":"ITM-024","item_name":"紅豆沙 Red Bean Soup","unit_price":"18.00","is_available":"1"},{"item_id":"ITM-025","item_name":"法式多士 French Toast","unit_price":"26.00","is_available":"0"}],"PROMOTION_RULE":[{"promo_id":"PRM-001","promo_name":"下午茶時段立減 $5","condition_type":"TIME_WINDOW","time_start":"14:30:00","time_end":"17:00:00","discount_type":"FLAT","discount_value":"5.00","is_active":"1"},{"promo_id":"PRM-002","promo_name":"晚市滿百九折","condition_type":"TIME_WINDOW","time_start":"18:00:00","time_end":"21:30:00","discount_type":"PERCENTAGE","discount_value":"10.00","is_active":"1"},{"promo_id":"PRM-003","promo_name":"午市九折優惠","condition_type":"TIME_WINDOW","time_start":"11:30:00","time_end":"14:00:00","discount_type":"PERCENTAGE","discount_value":"10.00","is_active":"1"},{"promo_id":"PRM-004","promo_name":"外賣自取減 $8","condition_type":"ALWAYS","time_start":null,"time_end":null,"discount_type":"FLAT","discount_value":"8.00","is_active":"1"},{"promo_id":"PRM-005","promo_name":"會員八五折","condition_type":"ALWAYS","time_start":null,"time_end":null,"discount_type":"PERCENTAGE","discount_value":"15.00","is_active":"0"},{"promo_id":"PRM-006","promo_name":"宵夜時段立減 $10","condition_type":"TIME_WINDOW","time_start":"21:30:00","time_end":"23:59:00","discount_type":"FLAT","discount_value":"10.00","is_active":"1"},{"promo_id":"PRM-007","promo_name":"早餐時段九五折","condition_type":"TIME_WINDOW","time_start":"07:00:00","time_end":"10:30:00","discount_type":"PERCENTAGE","discount_value":"5.00","is_active":"0"},{"promo_id":"PRM-008","promo_name":"消費滿 $300 減 $50","condition_type":"AMOUNT","time_start":null,"time_end":null,"discount_type":"FLAT","discount_value":"50.00","is_active":"1"}],"INGREDIENT":[{"ingredient_id":"ING-001","supplier_id":"SUP-003","ingredient_name":"雞肉","stock_quantity":"32.500","reorder_level":"20.000","unit":"kg"},{"ingredient_id":"ING-002","supplier_id":"SUP-002","ingredient_name":"日本米","stock_quantity":"85.000","reorder_level":"30.000","unit":"kg"},{"ingredient_id":"ING-003","supplier_id":"SUP-001","ingredient_name":"咖喱調味料","stock_quantity":"4.200","reorder_level":"5.000","unit":"kg"},{"ingredient_id":"ING-004","supplier_id":"SUP-001","ingredient_name":"檸檬","stock_quantity":"12.000","reorder_level":"10.000","unit":"kg"},{"ingredient_id":"ING-005","supplier_id":"SUP-001","ingredient_name":"紅茶葉","stock_quantity":"3.500","reorder_level":"2.000","unit":"kg"},{"ingredient_id":"ING-006","supplier_id":"SUP-003","ingredient_name":"牛肉","stock_quantity":"28.000","reorder_level":"15.000","unit":"kg"},{"ingredient_id":"ING-007","supplier_id":"SUP-003","ingredient_name":"豬肉","stock_quantity":"41.000","reorder_level":"18.000","unit":"kg"},{"ingredient_id":"ING-008","supplier_id":"SUP-003","ingredient_name":"燒鴨","stock_quantity":"15.000","reorder_level":"10.000","unit":"kg"},{"ingredient_id":"ING-009","supplier_id":"SUP-004","ingredient_name":"海斑","stock_quantity":"8.500","reorder_level":"6.000","unit":"kg"},{"ingredient_id":"ING-010","supplier_id":"SUP-004","ingredient_name":"鮮魷","stock_quantity":"11.000","reorder_level":"8.000","unit":"kg"},{"ingredient_id":"ING-011","supplier_id":"SUP-004","ingredient_name":"蟹","stock_quantity":"6.000","reorder_level":"5.000","unit":"kg"},{"ingredient_id":"ING-012","supplier_id":"SUP-001","ingredient_name":"時蔬","stock_quantity":"25.000","reorder_level":"12.000","unit":"kg"},{"ingredient_id":"ING-013","supplier_id":"SUP-005","ingredient_name":"雞蛋","stock_quantity":"180.000","reorder_level":"60.000","unit":"pcs"},{"ingredient_id":"ING-014","supplier_id":"SUP-005","ingredient_name":"青蔥","stock_quantity":"4.000","reorder_level":"3.000","unit":"kg"},{"ingredient_id":"ING-015","supplier_id":"SUP-005","ingredient_name":"蒜頭","stock_quantity":"5.500","reorder_level":"3.000","unit":"kg"},{"ingredient_id":"ING-016","supplier_id":"SUP-008","ingredient_name":"生抽","stock_quantity":"8.000","reorder_level":"4.000","unit":"L"},{"ingredient_id":"ING-017","supplier_id":"SUP-008","ingredient_name":"蠔油","stock_quantity":"5.000","reorder_level":"3.000","unit":"L"},{"ingredient_id":"ING-018","supplier_id":"SUP-002","ingredient_name":"雲吞皮","stock_quantity":"9.000","reorder_level":"5.000","unit":"kg"},{"ingredient_id":"ING-019","supplier_id":"SUP-002","ingredient_name":"麵條","stock_quantity":"22.000","reorder_level":"10.000","unit":"kg"},{"ingredient_id":"ING-020","supplier_id":"SUP-011","ingredient_name":"魚蛋","stock_quantity":"13.000","reorder_level":"8.000","unit":"kg"},{"ingredient_id":"ING-021","supplier_id":"SUP-007","ingredient_name":"咖啡豆","stock_quantity":"6.000","reorder_level":"3.000","unit":"kg"},{"ingredient_id":"ING-022","supplier_id":"SUP-007","ingredient_name":"汽水","stock_quantity":"96.000","reorder_level":"48.000","unit":"pcs"},{"ingredient_id":"ING-023","supplier_id":"SUP-010","ingredient_name":"芒果","stock_quantity":"9.000","reorder_level":"5.000","unit":"kg"},{"ingredient_id":"ING-024","supplier_id":"SUP-012","ingredient_name":"紅豆","stock_quantity":"7.000","reorder_level":"4.000","unit":"kg"}],"RECIPE":[{"recipe_id":"1","item_id":"ITM-001","ingredient_id":"ING-001","dosage":"0.150"},{"recipe_id":"2","item_id":"ITM-001","ingredient_id":"ING-002","dosage":"0.200"},{"recipe_id":"3","item_id":"ITM-003","ingredient_id":"ING-003","dosage":"0.080"},{"recipe_id":"4","item_id":"ITM-003","ingredient_id":"ING-002","dosage":"0.200"},{"recipe_id":"5","item_id":"ITM-002","ingredient_id":"ING-004","dosage":"0.060"},{"recipe_id":"6","item_id":"ITM-002","ingredient_id":"ING-005","dosage":"0.010"},{"recipe_id":"7","item_id":"ITM-004","ingredient_id":"ING-005","dosage":"0.012"},{"recipe_id":"8","item_id":"ITM-001","ingredient_id":"ING-014","dosage":"0.010"},{"recipe_id":"9","item_id":"ITM-001","ingredient_id":"ING-016","dosage":"0.020"},{"recipe_id":"10","item_id":"ITM-003","ingredient_id":"ING-006","dosage":"0.120"},{"recipe_id":"11","item_id":"ITM-005","ingredient_id":"ING-007","dosage":"0.130"},{"recipe_id":"12","item_id":"ITM-005","ingredient_id":"ING-002","dosage":"0.200"},{"recipe_id":"13","item_id":"ITM-005","ingredient_id":"ING-017","dosage":"0.015"},{"recipe_id":"14","item_id":"ITM-006","ingredient_id":"ING-008","dosage":"0.140"},{"recipe_id":"15","item_id":"ITM-006","ingredient_id":"ING-002","dosage":"0.200"},{"recipe_id":"16","item_id":"ITM-007","ingredient_id":"ING-001","dosage":"0.160"},{"recipe_id":"17","item_id":"ITM-007","ingredient_id":"ING-002","dosage":"0.200"},{"recipe_id":"18","item_id":"ITM-008","ingredient_id":"ING-002","dosage":"0.220"},{"recipe_id":"19","item_id":"ITM-008","ingredient_id":"ING-013","dosage":"2.000"},{"recipe_id":"20","item_id":"ITM-008","ingredient_id":"ING-012","dosage":"0.060"},{"recipe_id":"21","item_id":"ITM-009","ingredient_id":"ING-006","dosage":"0.140"},{"recipe_id":"22","item_id":"ITM-009","ingredient_id":"ING-019","dosage":"0.150"},{"recipe_id":"23","item_id":"ITM-010","ingredient_id":"ING-018","dosage":"0.080"},{"recipe_id":"24","item_id":"ITM-010","ingredient_id":"ING-019","dosage":"0.120"},{"recipe_id":"25","item_id":"ITM-010","ingredient_id":"ING-007","dosage":"0.070"},{"recipe_id":"26","item_id":"ITM-011","ingredient_id":"ING-020","dosage":"0.100"},{"recipe_id":"27","item_id":"ITM-011","ingredient_id":"ING-019","dosage":"0.120"},{"recipe_id":"28","item_id":"ITM-012","ingredient_id":"ING-019","dosage":"0.160"},{"recipe_id":"29","item_id":"ITM-012","ingredient_id":"ING-013","dosage":"1.500"},{"recipe_id":"30","item_id":"ITM-013","ingredient_id":"ING-001","dosage":"0.180"},{"recipe_id":"31","item_id":"ITM-013","ingredient_id":"ING-002","dosage":"0.200"},{"recipe_id":"32","item_id":"ITM-014","ingredient_id":"ING-001","dosage":"0.200"},{"recipe_id":"33","item_id":"ITM-014","ingredient_id":"ING-017","dosage":"0.030"},{"recipe_id":"34","item_id":"ITM-015","ingredient_id":"ING-011","dosage":"0.400"},{"recipe_id":"35","item_id":"ITM-015","ingredient_id":"ING-015","dosage":"0.030"},{"recipe_id":"36","item_id":"ITM-016","ingredient_id":"ING-009","dosage":"0.350"},{"recipe_id":"37","item_id":"ITM-016","ingredient_id":"ING-014","dosage":"0.020"},{"recipe_id":"38","item_id":"ITM-017","ingredient_id":"ING-010","dosage":"0.200"},{"recipe_id":"39","item_id":"ITM-017","ingredient_id":"ING-015","dosage":"0.015"},{"recipe_id":"40","item_id":"ITM-018","ingredient_id":"ING-012","dosage":"0.250"},{"recipe_id":"41","item_id":"ITM-018","ingredient_id":"ING-015","dosage":"0.020"},{"recipe_id":"42","item_id":"ITM-019","ingredient_id":"ING-012","dosage":"0.080"},{"recipe_id":"43","item_id":"ITM-020","ingredient_id":"ING-021","dosage":"0.020"},{"recipe_id":"44","item_id":"ITM-020","ingredient_id":"ING-013","dosage":"1.000"},{"recipe_id":"45","item_id":"ITM-021","ingredient_id":"ING-004","dosage":"0.040"},{"recipe_id":"46","item_id":"ITM-022","ingredient_id":"ING-022","dosage":"1.000"},{"recipe_id":"47","item_id":"ITM-023","ingredient_id":"ING-023","dosage":"0.120"},{"recipe_id":"48","item_id":"ITM-024","ingredient_id":"ING-024","dosage":"0.100"}],"ORDER":[{"order_id":"2496","customer_id":"5","employee_id":"EMP-009","promo_id":"PRM-001","queue_number":"B1493","is_takeaway":"1","status":"PENDING","total_amount":"271.00","created_at":"2026-11-04 15:52:50"},{"order_id":"2495","customer_id":"37","employee_id":"EMP-014","promo_id":null,"queue_number":"B1492","is_takeaway":"1","status":"PENDING","total_amount":"160.00","created_at":"2026-11-04 11:13:39"},{"order_id":"2494","customer_id":"10","employee_id":"EMP-014","promo_id":"PRM-002","queue_number":"B1491","is_takeaway":"0","status":"PENDING","total_amount":"59.40","created_at":"2026-11-04 20:24:12"},{"order_id":"2493","customer_id":"19","employee_id":"EMP-006","promo_id":null,"queue_number":"B1490","is_takeaway":"1","status":"READY","total_amount":"116.00","created_at":"2026-11-04 12:20:04"},{"order_id":"2492","customer_id":"24","employee_id":"EMP-001","promo_id":null,"queue_number":"B1489","is_takeaway":"1","status":"READY","total_amount":"24.00","created_at":"2026-11-04 19:38:25"},{"order_id":"2491","customer_id":"31","employee_id":"EMP-008","promo_id":null,"queue_number":"B1488","is_takeaway":"1","status":"PENDING","total_amount":"114.00","created_at":"2026-11-04 11:38:13"},{"order_id":"2490","customer_id":"19","employee_id":"EMP-008","promo_id":null,"queue_number":"B1487","is_takeaway":"1","status":"PENDING","total_amount":"58.00","created_at":"2026-11-04 13:37:49"},{"order_id":"2489","customer_id":"21","employee_id":"EMP-006","promo_id":null,"queue_number":"B1486","is_takeaway":"1","status":"READY","total_amount":"12.00","created_at":"2026-11-04 18:29:15"},{"order_id":"2488","customer_id":"24","employee_id":"EMP-006","promo_id":null,"queue_number":"B1485","is_takeaway":"1","status":"COMPLETED","total_amount":"116.00","created_at":"2026-11-04 16:50:49"},{"order_id":"2487","customer_id":"5","employee_id":"EMP-001","promo_id":null,"queue_number":"B1484","is_takeaway":"0","status":"PENDING","total_amount":"130.00","created_at":"2026-11-04 11:14:45"},{"order_id":"2486","customer_id":"23","employee_id":"EMP-008","promo_id":"PRM-004","queue_number":"B1483","is_takeaway":"1","status":"PENDING","total_amount":"14.00","created_at":"2026-11-04 20:40:53"},{"order_id":"2485","customer_id":"12","employee_id":"EMP-009","promo_id":null,"queue_number":"B1482","is_takeaway":"1","status":"READY","total_amount":"70.00","created_at":"2026-11-04 21:18:48"},{"order_id":"2484","customer_id":"28","employee_id":"EMP-008","promo_id":null,"queue_number":"B1481","is_takeaway":"1","status":"PENDING","total_amount":"414.00","created_at":"2026-11-04 17:02:04"},{"order_id":"2483","customer_id":"37","employee_id":"EMP-006","promo_id":"PRM-001","queue_number":"B1480","is_takeaway":"1","status":"PENDING","total_amount":"37.00","created_at":"2026-11-04 14:30:47"},{"order_id":"2482","customer_id":"3","employee_id":"EMP-008","promo_id":null,"queue_number":"B1479","is_takeaway":"0","status":"PENDING","total_amount":"42.00","created_at":"2026-11-04 19:34:08"},{"order_id":"2481","customer_id":"39","employee_id":"EMP-006","promo_id":null,"queue_number":"B1478","is_takeaway":"0","status":"COMPLETED","total_amount":"96.00","created_at":"2026-11-04 12:30:07"},{"order_id":"2480","customer_id":"22","employee_id":"EMP-003","promo_id":null,"queue_number":"B1477","is_takeaway":"1","status":"READY","total_amount":"56.00","created_at":"2026-11-04 13:30:43"},{"order_id":"2479","customer_id":"34","employee_id":"EMP-001","promo_id":"PRM-002","queue_number":"B1476","is_takeaway":"0","status":"COMPLETED","total_amount":"18.00","created_at":"2026-11-04 20:13:40"},{"order_id":"2478","customer_id":"37","employee_id":"EMP-012","promo_id":null,"queue_number":"B1475","is_takeaway":"0","status":"PENDING","total_amount":"36.00","created_at":"2026-11-04 19:09:54"},{"order_id":"2477","customer_id":"26","employee_id":"EMP-012","promo_id":null,"queue_number":"B1474","is_takeaway":"0","status":"PENDING","total_amount":"181.00","created_at":"2026-11-04 17:11:43"},{"order_id":"2476","customer_id":"5","employee_id":"EMP-006","promo_id":null,"queue_number":"B1473","is_takeaway":"1","status":"READY","total_amount":"272.00","created_at":"2026-11-04 11:55:14"},{"order_id":"2475","customer_id":"23","employee_id":"EMP-012","promo_id":"PRM-003","queue_number":"B1472","is_takeaway":"0","status":"READY","total_amount":"79.20","created_at":"2026-11-04 13:18:14"},{"order_id":"2474","customer_id":"20","employee_id":"EMP-009","promo_id":"PRM-002","queue_number":"B1471","is_takeaway":"1","status":"PENDING","total_amount":"140.40","created_at":"2026-11-04 20:53:49"},{"order_id":"2473","customer_id":"36","employee_id":"EMP-003","promo_id":null,"queue_number":"B1470","is_takeaway":"1","status":"PENDING","total_amount":"54.00","created_at":"2026-11-04 13:01:05"},{"order_id":"2472","customer_id":"36","employee_id":"EMP-012","promo_id":"PRM-002","queue_number":"B1469","is_takeaway":"1","status":"READY","total_amount":"12.60","created_at":"2026-11-04 19:22:40"},{"order_id":"2471","customer_id":"18","employee_id":"EMP-009","promo_id":"PRM-002","queue_number":"B1468","is_takeaway":"1","status":"PENDING","total_amount":"120.60","created_at":"2026-11-04 18:01:00"},{"order_id":"2470","customer_id":"3","employee_id":"EMP-003","promo_id":"PRM-003","queue_number":"B1467","is_takeaway":"0","status":"COMPLETED","total_amount":"12.60","created_at":"2026-11-03 11:04:27"},{"order_id":"2469","customer_id":"8","employee_id":"EMP-003","promo_id":null,"queue_number":"B1466","is_takeaway":"0","status":"COMPLETED","total_amount":"74.00","created_at":"2026-11-03 20:25:37"},{"order_id":"2468","customer_id":"34","employee_id":"EMP-006","promo_id":null,"queue_number":"B1465","is_takeaway":"0","status":"READY","total_amount":"68.00","created_at":"2026-11-03 21:05:32"},{"order_id":"2467","customer_id":"18","employee_id":"EMP-009","promo_id":null,"queue_number":"B1464","is_takeaway":"0","status":"COMPLETED","total_amount":"322.00","created_at":"2026-11-03 18:17:10"},{"order_id":"2466","customer_id":"32","employee_id":"EMP-012","promo_id":null,"queue_number":"B1463","is_takeaway":"1","status":"COMPLETED","total_amount":"54.00","created_at":"2026-11-03 12:12:43"},{"order_id":"2465","customer_id":"18","employee_id":"EMP-009","promo_id":null,"queue_number":"B1462","is_takeaway":"1","status":"READY","total_amount":"138.00","created_at":"2026-11-03 18:16:10"},{"order_id":"2464","customer_id":"14","employee_id":"EMP-009","promo_id":null,"queue_number":"B1461","is_takeaway":"1","status":"PENDING","total_amount":"62.00","created_at":"2026-11-03 13:37:23"},{"order_id":"2463","customer_id":"29","employee_id":"EMP-006","promo_id":null,"queue_number":"B1460","is_takeaway":"0","status":"COMPLETED","total_amount":"82.00","created_at":"2026-11-03 18:54:48"},{"order_id":"2462","customer_id":"40","employee_id":"EMP-014","promo_id":"PRM-001","queue_number":"B1459","is_takeaway":"1","status":"COMPLETED","total_amount":"333.00","created_at":"2026-11-03 16:44:36"},{"order_id":"2461","customer_id":"9","employee_id":"EMP-001","promo_id":null,"queue_number":"B1458","is_takeaway":"0","status":"READY","total_amount":"74.00","created_at":"2026-11-03 18:30:47"},{"order_id":"2460","customer_id":"30","employee_id":"EMP-012","promo_id":null,"queue_number":"B1457","is_takeaway":"1","status":"COMPLETED","total_amount":"56.00","created_at":"2026-11-03 14:48:08"},{"order_id":"2459","customer_id":"12","employee_id":"EMP-008","promo_id":"PRM-003","queue_number":"B1456","is_takeaway":"1","status":"COMPLETED","total_amount":"32.40","created_at":"2026-11-03 11:21:27"},{"order_id":"2458","customer_id":"17","employee_id":"EMP-009","promo_id":null,"queue_number":"B1455","is_takeaway":"0","status":"READY","total_amount":"172.00","created_at":"2026-11-03 19:00:19"},{"order_id":"2457","customer_id":"37","employee_id":"EMP-009","promo_id":"PRM-004","queue_number":"B1454","is_takeaway":"1","status":"PENDING","total_amount":"380.00","created_at":"2026-11-03 12:34:44"},{"order_id":"2456","customer_id":"35","employee_id":"EMP-014","promo_id":"PRM-003","queue_number":"B1453","is_takeaway":"0","status":"READY","total_amount":"39.60","created_at":"2026-11-03 12:12:50"},{"order_id":"2455","customer_id":"10","employee_id":"EMP-014","promo_id":null,"queue_number":"B1452","is_takeaway":"1","status":"READY","total_amount":"110.00","created_at":"2026-11-03 11:03:19"},{"order_id":"2454","customer_id":"3","employee_id":"EMP-014","promo_id":null,"queue_number":"B1451","is_takeaway":"0","status":"COMPLETED","total_amount":"222.00","created_at":"2026-11-03 13:08:55"},{"order_id":"2453","customer_id":"20","employee_id":"EMP-014","promo_id":null,"queue_number":"B1450","is_takeaway":"1","status":"READY","total_amount":"56.00","created_at":"2026-11-03 21:30:43"},{"order_id":"2452","customer_id":"40","employee_id":"EMP-008","promo_id":null,"queue_number":"B1449","is_takeaway":"0","status":"COMPLETED","total_amount":"66.00","created_at":"2026-11-03 13:08:42"},{"order_id":"2451","customer_id":"21","employee_id":"EMP-012","promo_id":"PRM-003","queue_number":"B1448","is_takeaway":"1","status":"COMPLETED","total_amount":"205.20","created_at":"2026-11-03 11:09:40"},{"order_id":"2450","customer_id":"8","employee_id":"EMP-003","promo_id":null,"queue_number":"B1447","is_takeaway":"1","status":"COMPLETED","total_amount":"73.00","created_at":"2026-11-03 21:20:40"},{"order_id":"2449","customer_id":"25","employee_id":"EMP-009","promo_id":null,"queue_number":"B1446","is_takeaway":"0","status":"READY","total_amount":"44.00","created_at":"2026-11-03 12:19:01"},{"order_id":"2448","customer_id":"19","employee_id":"EMP-001","promo_id":null,"queue_number":"B1445","is_takeaway":"1","status":"READY","total_amount":"66.00","created_at":"2026-11-03 19:08:01"},{"order_id":"2447","customer_id":"29","employee_id":"EMP-008","promo_id":null,"queue_number":"B1444","is_takeaway":"0","status":"COMPLETED","total_amount":"258.00","created_at":"2026-11-03 20:18:27"},{"order_id":"2446","customer_id":"2","employee_id":"EMP-008","promo_id":null,"queue_number":"B1443","is_takeaway":"1","status":"COMPLETED","total_amount":"168.00","created_at":"2026-11-03 15:26:33"},{"order_id":"2445","customer_id":"11","employee_id":"EMP-008","promo_id":"PRM-002","queue_number":"B1442","is_takeaway":"1","status":"COMPLETED","total_amount":"32.40","created_at":"2026-11-02 19:03:39"},{"order_id":"2444","customer_id":"40","employee_id":"EMP-001","promo_id":null,"queue_number":"B1441","is_takeaway":"1","status":"COMPLETED","total_amount":"118.00","created_at":"2026-11-02 13:48:14"},{"order_id":"2443","customer_id":"4","employee_id":"EMP-014","promo_id":"PRM-002","queue_number":"B1440","is_takeaway":"1","status":"COMPLETED","total_amount":"151.20","created_at":"2026-11-02 19:47:04"},{"order_id":"2442","customer_id":"39","employee_id":"EMP-003","promo_id":"PRM-003","queue_number":"B1439","is_takeaway":"0","status":"COMPLETED","total_amount":"144.00","created_at":"2026-11-02 11:37:51"},{"order_id":"2441","customer_id":"35","employee_id":"EMP-012","promo_id":null,"queue_number":"B1438","is_takeaway":"0","status":"COMPLETED","total_amount":"178.00","created_at":"2026-11-02 19:45:41"},{"order_id":"2440","customer_id":"27","employee_id":"EMP-003","promo_id":null,"queue_number":"B1437","is_takeaway":"0","status":"READY","total_amount":"190.00","created_at":"2026-11-02 18:07:56"},{"order_id":"2439","customer_id":"31","employee_id":"EMP-006","promo_id":null,"queue_number":"B1436","is_takeaway":"1","status":"COMPLETED","total_amount":"138.00","created_at":"2026-11-02 17:31:09"},{"order_id":"2438","customer_id":"26","employee_id":"EMP-001","promo_id":"PRM-003","queue_number":"B1435","is_takeaway":"1","status":"READY","total_amount":"154.80","created_at":"2026-11-02 12:42:54"},{"order_id":"2437","customer_id":"36","employee_id":"EMP-008","promo_id":null,"queue_number":"B1434","is_takeaway":"1","status":"PENDING","total_amount":"278.00","created_at":"2026-11-02 13:28:44"},{"order_id":"2436","customer_id":"2","employee_id":"EMP-001","promo_id":null,"queue_number":"B1433","is_takeaway":"1","status":"COMPLETED","total_amount":"44.00","created_at":"2026-11-02 19:57:25"},{"order_id":"2435","customer_id":"24","employee_id":"EMP-003","promo_id":null,"queue_number":"B1432","is_takeaway":"1","status":"COMPLETED","total_amount":"58.00","created_at":"2026-11-02 17:42:36"},{"order_id":"2434","customer_id":"24","employee_id":"EMP-012","promo_id":null,"queue_number":"B1431","is_takeaway":"0","status":"PENDING","total_amount":"42.00","created_at":"2026-11-02 18:57:21"},{"order_id":"2433","customer_id":"21","employee_id":"EMP-003","promo_id":null,"queue_number":"B1430","is_takeaway":"1","status":"COMPLETED","total_amount":"204.00","created_at":"2026-11-02 11:24:24"},{"order_id":"2432","customer_id":"26","employee_id":"EMP-003","promo_id":null,"queue_number":"B1429","is_takeaway":"0","status":"READY","total_amount":"76.00","created_at":"2026-11-02 16:53:34"},{"order_id":"2431","customer_id":"30","employee_id":"EMP-003","promo_id":null,"queue_number":"B1428","is_takeaway":"1","status":"COMPLETED","total_amount":"164.00","created_at":"2026-11-01 16:16:57"},{"order_id":"2430","customer_id":"1","employee_id":"EMP-008","promo_id":null,"queue_number":"B1427","is_takeaway":"1","status":"COMPLETED","total_amount":"12.00","created_at":"2026-11-01 21:07:15"},{"order_id":"2429","customer_id":"4","employee_id":"EMP-008","promo_id":null,"queue_number":"B1426","is_takeaway":"1","status":"COMPLETED","total_amount":"168.00","created_at":"2026-11-01 12:35:16"},{"order_id":"2428","customer_id":"18","employee_id":"EMP-003","promo_id":"PRM-002","queue_number":"B1425","is_takeaway":"0","status":"COMPLETED","total_amount":"135.00","created_at":"2026-11-01 19:14:40"},{"order_id":"2427","customer_id":"11","employee_id":"EMP-008","promo_id":null,"queue_number":"B1424","is_takeaway":"1","status":"COMPLETED","total_amount":"77.00","created_at":"2026-11-01 19:10:39"},{"order_id":"2426","customer_id":"26","employee_id":"EMP-001","promo_id":"PRM-003","queue_number":"B1423","is_takeaway":"1","status":"COMPLETED","total_amount":"113.40","created_at":"2026-11-01 13:05:40"},{"order_id":"2425","customer_id":"40","employee_id":"EMP-014","promo_id":null,"queue_number":"B1422","is_takeaway":"1","status":"COMPLETED","total_amount":"104.00","created_at":"2026-11-01 13:48:55"},{"order_id":"2424","customer_id":"12","employee_id":"EMP-006","promo_id":null,"queue_number":"B1421","is_takeaway":"1","status":"COMPLETED","total_amount":"108.00","created_at":"2026-11-01 16:30:21"},{"order_id":"2423","customer_id":"38","employee_id":"EMP-003","promo_id":null,"queue_number":"B1420","is_takeaway":"1","status":"COMPLETED","total_amount":"280.00","created_at":"2026-11-01 13:01:01"},{"order_id":"2422","customer_id":"37","employee_id":"EMP-001","promo_id":"PRM-001","queue_number":"B1419","is_takeaway":"1","status":"CANCELLED","total_amount":"22.00","created_at":"2026-11-01 14:40:35"},{"order_id":"2421","customer_id":"33","employee_id":"EMP-006","promo_id":null,"queue_number":"B1418","is_takeaway":"1","status":"COMPLETED","total_amount":"168.00","created_at":"2026-11-01 15:19:08"},{"order_id":"2420","customer_id":"31","employee_id":"EMP-014","promo_id":null,"queue_number":"B1417","is_takeaway":"1","status":"COMPLETED","total_amount":"67.00","created_at":"2026-11-01 18:26:33"},{"order_id":"2419","customer_id":"5","employee_id":"EMP-014","promo_id":null,"queue_number":"B1416","is_takeaway":"0","status":"COMPLETED","total_amount":"62.00","created_at":"2026-11-01 13:36:21"},{"order_id":"2418","customer_id":"15","employee_id":"EMP-012","promo_id":null,"queue_number":"B1415","is_takeaway":"1","status":"COMPLETED","total_amount":"168.00","created_at":"2026-11-01 15:01:55"},{"order_id":"2417","customer_id":"33","employee_id":"EMP-008","promo_id":"PRM-002","queue_number":"B1414","is_takeaway":"1","status":"COMPLETED","total_amount":"48.60","created_at":"2026-11-01 19:04:35"},{"order_id":"2416","customer_id":"8","employee_id":"EMP-012","promo_id":"PRM-003","queue_number":"B1413","is_takeaway":"0","status":"COMPLETED","total_amount":"124.20","created_at":"2026-11-01 12:05:44"},{"order_id":"2415","customer_id":"16","employee_id":"EMP-012","promo_id":null,"queue_number":"B1412","is_takeaway":"1","status":"COMPLETED","total_amount":"294.00","created_at":"2026-11-01 20:55:02"},{"order_id":"2414","customer_id":"11","employee_id":"EMP-009","promo_id":null,"queue_number":"B1411","is_takeaway":"0","status":"CANCELLED","total_amount":"66.00","created_at":"2026-11-01 19:23:35"},{"order_id":"2413","customer_id":"36","employee_id":"EMP-006","promo_id":null,"queue_number":"B1410","is_takeaway":"1","status":"COMPLETED","total_amount":"110.00","created_at":"2026-11-01 18:21:20"},{"order_id":"2412","customer_id":"6","employee_id":"EMP-001","promo_id":"PRM-003","queue_number":"B1409","is_takeaway":"0","status":"COMPLETED","total_amount":"273.60","created_at":"2026-11-01 13:17:22"},{"order_id":"2411","customer_id":"35","employee_id":"EMP-006","promo_id":null,"queue_number":"B1408","is_takeaway":"0","status":"COMPLETED","total_amount":"186.00","created_at":"2026-11-01 18:00:42"},{"order_id":"2410","customer_id":"40","employee_id":"EMP-012","promo_id":null,"queue_number":"B1407","is_takeaway":"1","status":"COMPLETED","total_amount":"194.00","created_at":"2026-11-01 18:08:39"},{"order_id":"2409","customer_id":"9","employee_id":"EMP-008","promo_id":null,"queue_number":"B1406","is_takeaway":"0","status":"COMPLETED","total_amount":"20.00","created_at":"2026-11-01 21:48:24"},{"order_id":"2408","customer_id":"12","employee_id":"EMP-014","promo_id":"PRM-002","queue_number":"B1405","is_takeaway":"0","status":"COMPLETED","total_amount":"54.00","created_at":"2026-11-01 19:19:50"},{"order_id":"2407","customer_id":"24","employee_id":"EMP-003","promo_id":null,"queue_number":"B1404","is_takeaway":"0","status":"COMPLETED","total_amount":"226.00","created_at":"2026-11-01 12:02:55"},{"order_id":"2406","customer_id":"12","employee_id":"EMP-006","promo_id":null,"queue_number":"B1403","is_takeaway":"1","status":"COMPLETED","total_amount":"170.00","created_at":"2026-10-31 20:56:04"},{"order_id":"2405","customer_id":"2","employee_id":"EMP-003","promo_id":null,"queue_number":"B1402","is_takeaway":"0","status":"CANCELLED","total_amount":"44.00","created_at":"2026-10-31 19:39:17"},{"order_id":"2404","customer_id":"3","employee_id":"EMP-003","promo_id":null,"queue_number":"B1401","is_takeaway":"1","status":"COMPLETED","total_amount":"18.00","created_at":"2026-10-31 11:13:01"},{"order_id":"2403","customer_id":"4","employee_id":"EMP-014","promo_id":"PRM-003","queue_number":"B1400","is_takeaway":"1","status":"COMPLETED","total_amount":"162.00","created_at":"2026-10-31 12:31:34"},{"order_id":"2402","customer_id":"13","employee_id":"EMP-003","promo_id":null,"queue_number":"B1399","is_takeaway":"1","status":"COMPLETED","total_amount":"68.00","created_at":"2026-10-31 18:58:00"},{"order_id":"2401","customer_id":"36","employee_id":"EMP-014","promo_id":null,"queue_number":"B1398","is_takeaway":"0","status":"COMPLETED","total_amount":"66.00","created_at":"2026-10-31 13:01:55"},{"order_id":"2400","customer_id":"21","employee_id":"EMP-006","promo_id":null,"queue_number":"B1397","is_takeaway":"0","status":"COMPLETED","total_amount":"314.00","created_at":"2026-10-31 21:09:46"},{"order_id":"2399","customer_id":"29","employee_id":"EMP-001","promo_id":null,"queue_number":"B1396","is_takeaway":"1","status":"COMPLETED","total_amount":"156.00","created_at":"2026-10-31 18:54:54"},{"order_id":"2398","customer_id":"13","employee_id":"EMP-014","promo_id":null,"queue_number":"B1395","is_takeaway":"1","status":"COMPLETED","total_amount":"32.00","created_at":"2026-10-31 12:40:37"},{"order_id":"2397","customer_id":"17","employee_id":"EMP-014","promo_id":"PRM-003","queue_number":"B1394","is_takeaway":"1","status":"COMPLETED","total_amount":"293.40","created_at":"2026-10-31 12:08:37"},{"order_id":"2396","customer_id":"17","employee_id":"EMP-012","promo_id":null,"queue_number":"B1393","is_takeaway":"0","status":"COMPLETED","total_amount":"204.00","created_at":"2026-10-31 21:20:43"},{"order_id":"2395","customer_id":"34","employee_id":"EMP-006","promo_id":null,"queue_number":"B1392","is_takeaway":"0","status":"CANCELLED","total_amount":"208.00","created_at":"2026-10-31 13:15:17"},{"order_id":"2394","customer_id":"38","employee_id":"EMP-009","promo_id":null,"queue_number":"B1391","is_takeaway":"0","status":"COMPLETED","total_amount":"96.00","created_at":"2026-10-31 19:38:35"},{"order_id":"2393","customer_id":"31","employee_id":"EMP-001","promo_id":null,"queue_number":"B1390","is_takeaway":"1","status":"COMPLETED","total_amount":"343.00","created_at":"2026-10-31 14:35:53"},{"order_id":"2392","customer_id":"21","employee_id":"EMP-008","promo_id":null,"queue_number":"B1389","is_takeaway":"0","status":"COMPLETED","total_amount":"56.00","created_at":"2026-10-31 12:52:09"},{"order_id":"2391","customer_id":"32","employee_id":"EMP-003","promo_id":null,"queue_number":"B1388","is_takeaway":"0","status":"COMPLETED","total_amount":"30.00","created_at":"2026-10-31 12:48:50"},{"order_id":"2390","customer_id":"7","employee_id":"EMP-012","promo_id":null,"queue_number":"B1387","is_takeaway":"1","status":"COMPLETED","total_amount":"96.00","created_at":"2026-10-31 19:12:01"},{"order_id":"2389","customer_id":"16","employee_id":"EMP-014","promo_id":null,"queue_number":"B1386","is_takeaway":"0","status":"COMPLETED","total_amount":"206.00","created_at":"2026-10-31 11:39:31"},{"order_id":"2388","customer_id":"37","employee_id":"EMP-001","promo_id":null,"queue_number":"B1385","is_takeaway":"1","status":"COMPLETED","total_amount":"170.00","created_at":"2026-10-31 12:33:16"},{"order_id":"2387","customer_id":"13","employee_id":"EMP-009","promo_id":null,"queue_number":"B1384","is_takeaway":"1","status":"COMPLETED","total_amount":"198.00","created_at":"2026-10-31 12:06:25"},{"order_id":"2386","customer_id":"36","employee_id":"EMP-014","promo_id":null,"queue_number":"B1383","is_takeaway":"1","status":"COMPLETED","total_amount":"70.00","created_at":"2026-10-31 12:49:52"},{"order_id":"2385","customer_id":"23","employee_id":"EMP-008","promo_id":null,"queue_number":"B1382","is_takeaway":"0","status":"COMPLETED","total_amount":"75.00","created_at":"2026-10-31 15:34:26"},{"order_id":"2384","customer_id":"24","employee_id":"EMP-014","promo_id":null,"queue_number":"B1381","is_takeaway":"0","status":"CANCELLED","total_amount":"36.00","created_at":"2026-10-31 15:28:43"},{"order_id":"2383","customer_id":"36","employee_id":"EMP-003","promo_id":null,"queue_number":"B1380","is_takeaway":"0","status":"COMPLETED","total_amount":"126.00","created_at":"2026-10-31 14:36:18"},{"order_id":"2382","customer_id":"35","employee_id":"EMP-014","promo_id":null,"queue_number":"B1379","is_takeaway":"1","status":"COMPLETED","total_amount":"378.00","created_at":"2026-10-31 12:50:48"},{"order_id":"2381","customer_id":"1","employee_id":"EMP-001","promo_id":null,"queue_number":"B1378","is_takeaway":"0","status":"COMPLETED","total_amount":"58.00","created_at":"2026-10-31 19:18:15"},{"order_id":"2380","customer_id":"2","employee_id":"EMP-006","promo_id":null,"queue_number":"B1377","is_takeaway":"0","status":"COMPLETED","total_amount":"55.00","created_at":"2026-10-31 17:30:39"},{"order_id":"2379","customer_id":"14","employee_id":"EMP-006","promo_id":null,"queue_number":"B1376","is_takeaway":"0","status":"COMPLETED","total_amount":"28.00","created_at":"2026-10-31 11:32:00"},{"order_id":"2378","customer_id":"10","employee_id":"EMP-012","promo_id":null,"queue_number":"B1375","is_takeaway":"1","status":"COMPLETED","total_amount":"66.00","created_at":"2026-10-31 13:57:31"},{"order_id":"2377","customer_id":"27","employee_id":"EMP-001","promo_id":null,"queue_number":"B1374","is_takeaway":"0","status":"COMPLETED","total_amount":"80.00","created_at":"2026-10-31 19:38:55"},{"order_id":"2376","customer_id":"33","employee_id":"EMP-008","promo_id":null,"queue_number":"B1373","is_takeaway":"1","status":"COMPLETED","total_amount":"153.00","created_at":"2026-10-31 16:47:06"},{"order_id":"2375","customer_id":"37","employee_id":"EMP-001","promo_id":null,"queue_number":"B1372","is_takeaway":"1","status":"COMPLETED","total_amount":"58.00","created_at":"2026-10-31 19:51:58"},{"order_id":"2374","customer_id":"26","employee_id":"EMP-003","promo_id":null,"queue_number":"B1371","is_takeaway":"1","status":"COMPLETED","total_amount":"230.00","created_at":"2026-10-31 14:59:34"},{"order_id":"2373","customer_id":"19","employee_id":"EMP-012","promo_id":null,"queue_number":"B1370","is_takeaway":"1","status":"COMPLETED","total_amount":"97.00","created_at":"2026-10-30 21:42:44"},{"order_id":"2372","customer_id":"40","employee_id":"EMP-009","promo_id":null,"queue_number":"B1369","is_takeaway":"1","status":"COMPLETED","total_amount":"62.00","created_at":"2026-10-30 11:42:08"},{"order_id":"2371","customer_id":"21","employee_id":"EMP-008","promo_id":"PRM-003","queue_number":"B1368","is_takeaway":"1","status":"COMPLETED","total_amount":"190.80","created_at":"2026-10-30 13:11:40"},{"order_id":"2370","customer_id":"34","employee_id":"EMP-003","promo_id":null,"queue_number":"B1367","is_takeaway":"1","status":"COMPLETED","total_amount":"306.00","created_at":"2026-10-30 18:43:57"},{"order_id":"2369","customer_id":"30","employee_id":"EMP-014","promo_id":null,"queue_number":"B1366","is_takeaway":"0","status":"COMPLETED","total_amount":"552.00","created_at":"2026-10-30 20:59:40"},{"order_id":"2368","customer_id":"23","employee_id":"EMP-001","promo_id":null,"queue_number":"B1365","is_takeaway":"1","status":"CANCELLED","total_amount":"118.00","created_at":"2026-10-30 20:32:57"},{"order_id":"2367","customer_id":"27","employee_id":"EMP-009","promo_id":null,"queue_number":"B1364","is_takeaway":"1","status":"COMPLETED","total_amount":"190.00","created_at":"2026-10-30 14:41:56"},{"order_id":"2366","customer_id":"10","employee_id":"EMP-009","promo_id":null,"queue_number":"B1363","is_takeaway":"1","status":"COMPLETED","total_amount":"115.00","created_at":"2026-10-30 15:38:46"},{"order_id":"2365","customer_id":"23","employee_id":"EMP-014","promo_id":null,"queue_number":"B1362","is_takeaway":"1","status":"COMPLETED","total_amount":"99.00","created_at":"2026-10-30 21:59:32"},{"order_id":"2364","customer_id":"7","employee_id":"EMP-008","promo_id":"PRM-003","queue_number":"B1361","is_takeaway":"1","status":"COMPLETED","total_amount":"165.60","created_at":"2026-10-30 12:48:04"},{"order_id":"2363","customer_id":"27","employee_id":"EMP-012","promo_id":null,"queue_number":"B1360","is_takeaway":"1","status":"COMPLETED","total_amount":"170.00","created_at":"2026-10-30 16:29:46"},{"order_id":"2362","customer_id":"4","employee_id":"EMP-014","promo_id":"PRM-004","queue_number":"B1359","is_takeaway":"1","status":"CANCELLED","total_amount":"36.00","created_at":"2026-10-30 11:56:31"},{"order_id":"2361","customer_id":"38","employee_id":"EMP-006","promo_id":null,"queue_number":"B1358","is_takeaway":"1","status":"COMPLETED","total_amount":"104.00","created_at":"2026-10-30 11:25:59"},{"order_id":"2360","customer_id":"2","employee_id":"EMP-001","promo_id":null,"queue_number":"B1357","is_takeaway":"1","status":"COMPLETED","total_amount":"198.00","created_at":"2026-10-30 19:10:17"},{"order_id":"2359","customer_id":"7","employee_id":"EMP-003","promo_id":null,"queue_number":"B1356","is_takeaway":"1","status":"COMPLETED","total_amount":"54.00","created_at":"2026-10-30 19:39:34"},{"order_id":"2358","customer_id":"17","employee_id":"EMP-006","promo_id":null,"queue_number":"B1355","is_takeaway":"1","status":"COMPLETED","total_amount":"38.00","created_at":"2026-10-30 11:03:03"},{"order_id":"2357","customer_id":"39","employee_id":"EMP-014","promo_id":"PRM-002","queue_number":"B1354","is_takeaway":"0","status":"COMPLETED","total_amount":"34.20","created_at":"2026-10-29 19:55:46"},{"order_id":"2356","customer_id":"20","employee_id":"EMP-001","promo_id":null,"queue_number":"B1353","is_takeaway":"0","status":"COMPLETED","total_amount":"42.00","created_at":"2026-10-29 19:04:59"},{"order_id":"2355","customer_id":"36","employee_id":"EMP-006","promo_id":null,"queue_number":"B1352","is_takeaway":"0","status":"COMPLETED","total_amount":"52.00","created_at":"2026-10-29 19:16:49"},{"order_id":"2354","customer_id":"24","employee_id":"EMP-012","promo_id":"PRM-003","queue_number":"B1351","is_takeaway":"1","status":"COMPLETED","total_amount":"93.60","created_at":"2026-10-29 12:38:52"},{"order_id":"2353","customer_id":"33","employee_id":"EMP-008","promo_id":null,"queue_number":"B1350","is_takeaway":"0","status":"CANCELLED","total_amount":"116.00","created_at":"2026-10-29 18:55:30"},{"order_id":"2352","customer_id":"26","employee_id":"EMP-014","promo_id":"PRM-003","queue_number":"B1349","is_takeaway":"1","status":"COMPLETED","total_amount":"347.40","created_at":"2026-10-29 13:53:46"},{"order_id":"2351","customer_id":"13","employee_id":"EMP-009","promo_id":"PRM-003","queue_number":"B1348","is_takeaway":"1","status":"COMPLETED","total_amount":"108.00","created_at":"2026-10-29 13:32:43"},{"order_id":"2350","customer_id":"7","employee_id":"EMP-001","promo_id":null,"queue_number":"B1347","is_takeaway":"1","status":"COMPLETED","total_amount":"276.00","created_at":"2026-10-29 17:17:41"},{"order_id":"2349","customer_id":"21","employee_id":"EMP-001","promo_id":null,"queue_number":"B1346","is_takeaway":"0","status":"COMPLETED","total_amount":"220.00","created_at":"2026-10-29 20:01:28"},{"order_id":"2348","customer_id":"33","employee_id":"EMP-001","promo_id":null,"queue_number":"B1345","is_takeaway":"0","status":"COMPLETED","total_amount":"58.00","created_at":"2026-10-29 17:01:26"},{"order_id":"2347","customer_id":"38","employee_id":"EMP-001","promo_id":null,"queue_number":"B1344","is_takeaway":"1","status":"COMPLETED","total_amount":"160.00","created_at":"2026-10-29 14:32:19"},{"order_id":"2346","customer_id":"36","employee_id":"EMP-009","promo_id":null,"queue_number":"B1343","is_takeaway":"1","status":"COMPLETED","total_amount":"60.00","created_at":"2026-10-29 13:23:09"},{"order_id":"2345","customer_id":"28","employee_id":"EMP-009","promo_id":"PRM-002","queue_number":"B1342","is_takeaway":"1","status":"COMPLETED","total_amount":"37.80","created_at":"2026-10-29 19:08:26"},{"order_id":"2344","customer_id":"14","employee_id":"EMP-008","promo_id":null,"queue_number":"B1341","is_takeaway":"1","status":"COMPLETED","total_amount":"14.00","created_at":"2026-10-29 15:14:41"},{"order_id":"2343","customer_id":"19","employee_id":"EMP-009","promo_id":null,"queue_number":"B1340","is_takeaway":"1","status":"COMPLETED","total_amount":"174.00","created_at":"2026-10-29 17:30:05"},{"order_id":"2342","customer_id":"16","employee_id":"EMP-003","promo_id":null,"queue_number":"B1339","is_takeaway":"1","status":"COMPLETED","total_amount":"128.00","created_at":"2026-10-29 18:36:16"},{"order_id":"2341","customer_id":"1","employee_id":"EMP-001","promo_id":"PRM-003","queue_number":"B1338","is_takeaway":"0","status":"COMPLETED","total_amount":"32.40","created_at":"2026-10-29 13:33:49"},{"order_id":"2340","customer_id":"40","employee_id":"EMP-001","promo_id":null,"queue_number":"B1337","is_takeaway":"1","status":"COMPLETED","total_amount":"182.00","created_at":"2026-10-28 14:00:55"},{"order_id":"2339","customer_id":"30","employee_id":"EMP-006","promo_id":null,"queue_number":"B1336","is_takeaway":"0","status":"COMPLETED","total_amount":"110.00","created_at":"2026-10-28 18:35:56"},{"order_id":"2338","customer_id":"2","employee_id":"EMP-003","promo_id":null,"queue_number":"B1335","is_takeaway":"1","status":"COMPLETED","total_amount":"38.00","created_at":"2026-10-28 13:04:42"},{"order_id":"2337","customer_id":"38","employee_id":"EMP-014","promo_id":null,"queue_number":"B1334","is_takeaway":"1","status":"COMPLETED","total_amount":"116.00","created_at":"2026-10-28 19:17:28"},{"order_id":"2336","customer_id":"28","employee_id":"EMP-008","promo_id":null,"queue_number":"B1333","is_takeaway":"1","status":"COMPLETED","total_amount":"152.00","created_at":"2026-10-28 12:02:03"},{"order_id":"2335","customer_id":"3","employee_id":"EMP-006","promo_id":null,"queue_number":"B1332","is_takeaway":"1","status":"COMPLETED","total_amount":"127.00","created_at":"2026-10-28 20:45:59"},{"order_id":"2334","customer_id":"25","employee_id":"EMP-009","promo_id":null,"queue_number":"B1331","is_takeaway":"0","status":"COMPLETED","total_amount":"90.00","created_at":"2026-10-28 18:08:47"},{"order_id":"2333","customer_id":"9","employee_id":"EMP-006","promo_id":null,"queue_number":"B1330","is_takeaway":"1","status":"COMPLETED","total_amount":"147.00","created_at":"2026-10-28 21:08:25"},{"order_id":"2332","customer_id":"8","employee_id":"EMP-014","promo_id":null,"queue_number":"B1329","is_takeaway":"0","status":"COMPLETED","total_amount":"204.00","created_at":"2026-10-28 19:16:11"},{"order_id":"2331","customer_id":"24","employee_id":"EMP-001","promo_id":null,"queue_number":"B1328","is_takeaway":"0","status":"COMPLETED","total_amount":"416.00","created_at":"2026-10-28 21:23:19"},{"order_id":"2330","customer_id":"7","employee_id":"EMP-006","promo_id":"PRM-001","queue_number":"B1327","is_takeaway":"0","status":"COMPLETED","total_amount":"37.00","created_at":"2026-10-28 16:23:29"},{"order_id":"2329","customer_id":"17","employee_id":"EMP-008","promo_id":null,"queue_number":"B1326","is_takeaway":"1","status":"COMPLETED","total_amount":"138.00","created_at":"2026-10-28 11:54:19"},{"order_id":"2328","customer_id":"11","employee_id":"EMP-008","promo_id":null,"queue_number":"B1325","is_takeaway":"1","status":"COMPLETED","total_amount":"138.00","created_at":"2026-10-28 12:12:21"},{"order_id":"2327","customer_id":"23","employee_id":"EMP-001","promo_id":"PRM-004","queue_number":"B1324","is_takeaway":"1","status":"COMPLETED","total_amount":"107.00","created_at":"2026-10-28 12:03:29"},{"order_id":"2326","customer_id":"15","employee_id":"EMP-003","promo_id":null,"queue_number":"B1323","is_takeaway":"0","status":"COMPLETED","total_amount":"56.00","created_at":"2026-10-28 11:30:51"},{"order_id":"2325","customer_id":"8","employee_id":"EMP-001","promo_id":null,"queue_number":"B1322","is_takeaway":"1","status":"COMPLETED","total_amount":"248.00","created_at":"2026-10-27 12:45:40"},{"order_id":"2324","customer_id":"3","employee_id":"EMP-001","promo_id":null,"queue_number":"B1321","is_takeaway":"0","status":"COMPLETED","total_amount":"324.00","created_at":"2026-10-27 18:40:45"},{"order_id":"2323","customer_id":"9","employee_id":"EMP-012","promo_id":null,"queue_number":"B1320","is_takeaway":"0","status":"COMPLETED","total_amount":"168.00","created_at":"2026-10-27 20:10:55"},{"order_id":"2322","customer_id":"27","employee_id":"EMP-006","promo_id":null,"queue_number":"B1319","is_takeaway":"0","status":"COMPLETED","total_amount":"58.00","created_at":"2026-10-27 18:39:58"},{"order_id":"2321","customer_id":"35","employee_id":"EMP-001","promo_id":null,"queue_number":"B1318","is_takeaway":"0","status":"COMPLETED","total_amount":"138.00","created_at":"2026-10-27 13:17:56"},{"order_id":"2320","customer_id":"13","employee_id":"EMP-006","promo_id":"PRM-002","queue_number":"B1317","is_takeaway":"0","status":"COMPLETED","total_amount":"147.60","created_at":"2026-10-27 19:34:11"},{"order_id":"2319","customer_id":"39","employee_id":"EMP-001","promo_id":"PRM-002","queue_number":"B1316","is_takeaway":"0","status":"COMPLETED","total_amount":"81.00","created_at":"2026-10-27 19:00:27"},{"order_id":"2318","customer_id":"7","employee_id":"EMP-006","promo_id":null,"queue_number":"B1315","is_takeaway":"1","status":"COMPLETED","total_amount":"48.00","created_at":"2026-10-27 21:51:47"},{"order_id":"2317","customer_id":"8","employee_id":"EMP-008","promo_id":null,"queue_number":"B1314","is_takeaway":"0","status":"COMPLETED","total_amount":"380.00","created_at":"2026-10-27 14:38:23"},{"order_id":"2316","customer_id":"1","employee_id":"EMP-001","promo_id":null,"queue_number":"B1313","is_takeaway":"1","status":"COMPLETED","total_amount":"70.00","created_at":"2026-10-27 16:20:09"},{"order_id":"2315","customer_id":"22","employee_id":"EMP-006","promo_id":null,"queue_number":"B1312","is_takeaway":"0","status":"COMPLETED","total_amount":"106.00","created_at":"2026-10-27 12:47:36"},{"order_id":"2314","customer_id":"22","employee_id":"EMP-012","promo_id":null,"queue_number":"B1311","is_takeaway":"1","status":"COMPLETED","total_amount":"168.00","created_at":"2026-10-27 19:54:40"},{"order_id":"2313","customer_id":"2","employee_id":"EMP-008","promo_id":null,"queue_number":"B1310","is_takeaway":"0","status":"COMPLETED","total_amount":"108.00","created_at":"2026-10-27 19:12:31"},{"order_id":"2312","customer_id":"33","employee_id":"EMP-008","promo_id":null,"queue_number":"B1309","is_takeaway":"0","status":"COMPLETED","total_amount":"108.00","created_at":"2026-10-27 13:58:24"},{"order_id":"2311","customer_id":"7","employee_id":"EMP-001","promo_id":null,"queue_number":"B1308","is_takeaway":"1","status":"COMPLETED","total_amount":"176.00","created_at":"2026-10-27 13:45:23"},{"order_id":"2310","customer_id":"23","employee_id":"EMP-012","promo_id":"PRM-002","queue_number":"B1307","is_takeaway":"1","status":"COMPLETED","total_amount":"61.20","created_at":"2026-10-27 20:16:45"},{"order_id":"2309","customer_id":"36","employee_id":"EMP-006","promo_id":null,"queue_number":"B1306","is_takeaway":"0","status":"COMPLETED","total_amount":"42.00","created_at":"2026-10-27 13:10:53"},{"order_id":"2308","customer_id":"9","employee_id":"EMP-009","promo_id":null,"queue_number":"B1305","is_takeaway":"1","status":"COMPLETED","total_amount":"60.00","created_at":"2026-10-27 20:27:36"},{"order_id":"2307","customer_id":"37","employee_id":"EMP-014","promo_id":"PRM-002","queue_number":"B1304","is_takeaway":"0","status":"COMPLETED","total_amount":"282.60","created_at":"2026-10-27 18:26:07"},{"order_id":"2306","customer_id":"3","employee_id":"EMP-006","promo_id":"PRM-001","queue_number":"B1303","is_takeaway":"0","status":"COMPLETED","total_amount":"145.00","created_at":"2026-10-26 15:39:32"},{"order_id":"2305","customer_id":"14","employee_id":"EMP-009","promo_id":null,"queue_number":"B1302","is_takeaway":"0","status":"COMPLETED","total_amount":"80.00","created_at":"2026-10-26 19:56:27"},{"order_id":"2304","customer_id":"18","employee_id":"EMP-012","promo_id":null,"queue_number":"B1301","is_takeaway":"0","status":"COMPLETED","total_amount":"83.00","created_at":"2026-10-26 12:08:13"},{"order_id":"2303","customer_id":"28","employee_id":"EMP-009","promo_id":null,"queue_number":"B1300","is_takeaway":"1","status":"COMPLETED","total_amount":"42.00","created_at":"2026-10-26 20:19:39"},{"order_id":"2302","customer_id":"23","employee_id":"EMP-012","promo_id":"PRM-004","queue_number":"B1299","is_takeaway":"1","status":"COMPLETED","total_amount":"10.00","created_at":"2026-10-26 19:21:54"},{"order_id":"2301","customer_id":"9","employee_id":"EMP-009","promo_id":"PRM-002","queue_number":"B1298","is_takeaway":"1","status":"COMPLETED","total_amount":"62.10","created_at":"2026-10-26 20:04:17"},{"order_id":"2300","customer_id":"2","employee_id":"EMP-012","promo_id":null,"queue_number":"B1297","is_takeaway":"1","status":"COMPLETED","total_amount":"92.00","created_at":"2026-10-26 12:46:14"},{"order_id":"2299","customer_id":"3","employee_id":"EMP-008","promo_id":null,"queue_number":"B1296","is_takeaway":"1","status":"COMPLETED","total_amount":"186.00","created_at":"2026-10-26 12:32:39"},{"order_id":"2298","customer_id":"26","employee_id":"EMP-003","promo_id":null,"queue_number":"B1295","is_takeaway":"0","status":"COMPLETED","total_amount":"170.00","created_at":"2026-10-26 21:47:17"},{"order_id":"2297","customer_id":"34","employee_id":"EMP-006","promo_id":null,"queue_number":"B1294","is_takeaway":"0","status":"COMPLETED","total_amount":"20.00","created_at":"2026-10-26 14:14:38"}],"ORDER_DETAIL":[{"detail_id":"2561","order_id":"2297","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":"少辣"},{"detail_id":"2562","order_id":"2298","item_id":"ITM-006","quantity":"2","snapshot_price":"58.00","notes":null},{"detail_id":"2563","order_id":"2298","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"少冰"},{"detail_id":"2564","order_id":"2299","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":"少飯"},{"detail_id":"2565","order_id":"2299","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":null},{"detail_id":"2566","order_id":"2300","item_id":"ITM-012","quantity":"1","snapshot_price":"56.00","notes":null},{"detail_id":"2567","order_id":"2300","item_id":"ITM-024","quantity":"2","snapshot_price":"18.00","notes":"少辣"},{"detail_id":"2568","order_id":"2301","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":null},{"detail_id":"2569","order_id":"2301","item_id":"ITM-021","quantity":"1","snapshot_price":"14.00","notes":"少辣"},{"detail_id":"2570","order_id":"2302","item_id":"ITM-002","quantity":"1","snapshot_price":"18.00","notes":"少飯"},{"detail_id":"2571","order_id":"2303","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":"加辣"},{"detail_id":"2572","order_id":"2304","item_id":"ITM-021","quantity":"2","snapshot_price":"14.00","notes":"走蔥"},{"detail_id":"2573","order_id":"2304","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":null},{"detail_id":"2574","order_id":"2305","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"少飯"},{"detail_id":"2575","order_id":"2305","item_id":"ITM-002","quantity":"2","snapshot_price":"18.00","notes":"走汁"},{"detail_id":"2576","order_id":"2306","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"少辣"},{"detail_id":"2577","order_id":"2306","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":null},{"detail_id":"2578","order_id":"2306","item_id":"ITM-007","quantity":"1","snapshot_price":"56.00","notes":null},{"detail_id":"2579","order_id":"2307","item_id":"ITM-018","quantity":"1","snapshot_price":"38.00","notes":null},{"detail_id":"2580","order_id":"2307","item_id":"ITM-015","quantity":"2","snapshot_price":"138.00","notes":"走蔥"},{"detail_id":"2581","order_id":"2308","item_id":"ITM-009","quantity":"1","snapshot_price":"60.00","notes":"多飯"},{"detail_id":"2582","order_id":"2309","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":null},{"detail_id":"2583","order_id":"2310","item_id":"ITM-017","quantity":"1","snapshot_price":"68.00","notes":"少辣"},{"detail_id":"2584","order_id":"2311","item_id":"ITM-018","quantity":"1","snapshot_price":"38.00","notes":"走汁"},{"detail_id":"2585","order_id":"2311","item_id":"ITM-015","quantity":"1","snapshot_price":"138.00","notes":"少冰"},{"detail_id":"2586","order_id":"2312","item_id":"ITM-008","quantity":"2","snapshot_price":"54.00","notes":null},{"detail_id":"2587","order_id":"2313","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":"走汁"},{"detail_id":"2588","order_id":"2313","item_id":"ITM-011","quantity":"2","snapshot_price":"44.00","notes":"少冰"},{"detail_id":"2589","order_id":"2314","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":"少冰"},{"detail_id":"2590","order_id":"2315","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":null},{"detail_id":"2591","order_id":"2315","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":"加辣"},{"detail_id":"2592","order_id":"2316","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"走冰"},{"detail_id":"2593","order_id":"2316","item_id":"ITM-002","quantity":"1","snapshot_price":"18.00","notes":"少飯"},{"detail_id":"2594","order_id":"2317","item_id":"ITM-015","quantity":"1","snapshot_price":"138.00","notes":"走冰"},{"detail_id":"2595","order_id":"2317","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":"多飯"},{"detail_id":"2596","order_id":"2317","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":"少冰"},{"detail_id":"2597","order_id":"2317","item_id":"ITM-012","quantity":"1","snapshot_price":"56.00","notes":"少冰"},{"detail_id":"2598","order_id":"2318","item_id":"ITM-010","quantity":"1","snapshot_price":"48.00","notes":null},{"detail_id":"2599","order_id":"2319","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":"走蔥"},{"detail_id":"2600","order_id":"2319","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"少冰"},{"detail_id":"2601","order_id":"2319","item_id":"ITM-002","quantity":"1","snapshot_price":"18.00","notes":"走冰"},{"detail_id":"2602","order_id":"2320","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":"走蔥"},{"detail_id":"2603","order_id":"2320","item_id":"ITM-009","quantity":"1","snapshot_price":"60.00","notes":"少冰"},{"detail_id":"2604","order_id":"2320","item_id":"ITM-014","quantity":"2","snapshot_price":"42.00","notes":null},{"detail_id":"2605","order_id":"2321","item_id":"ITM-015","quantity":"1","snapshot_price":"138.00","notes":"少飯"},{"detail_id":"2606","order_id":"2322","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":"加辣"},{"detail_id":"2607","order_id":"2323","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":null},{"detail_id":"2608","order_id":"2324","item_id":"ITM-008","quantity":"2","snapshot_price":"54.00","notes":"走汁"},{"detail_id":"2609","order_id":"2324","item_id":"ITM-010","quantity":"1","snapshot_price":"48.00","notes":"走蔥"},{"detail_id":"2610","order_id":"2324","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":null},{"detail_id":"2611","order_id":"2325","item_id":"ITM-009","quantity":"1","snapshot_price":"60.00","notes":"少辣"},{"detail_id":"2612","order_id":"2325","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"少冰"},{"detail_id":"2613","order_id":"2325","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":null},{"detail_id":"2614","order_id":"2325","item_id":"ITM-012","quantity":"2","snapshot_price":"56.00","notes":"加辣"},{"detail_id":"2615","order_id":"2326","item_id":"ITM-012","quantity":"1","snapshot_price":"56.00","notes":"加辣"},{"detail_id":"2616","order_id":"2327","item_id":"ITM-009","quantity":"1","snapshot_price":"60.00","notes":"少飯"},{"detail_id":"2617","order_id":"2327","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":"少飯"},{"detail_id":"2618","order_id":"2328","item_id":"ITM-021","quantity":"1","snapshot_price":"14.00","notes":"走蔥"},{"detail_id":"2619","order_id":"2328","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":"走蔥"},{"detail_id":"2620","order_id":"2328","item_id":"ITM-013","quantity":"1","snapshot_price":"66.00","notes":null},{"detail_id":"2621","order_id":"2329","item_id":"ITM-002","quantity":"1","snapshot_price":"18.00","notes":"少冰"},{"detail_id":"2622","order_id":"2329","item_id":"ITM-009","quantity":"2","snapshot_price":"60.00","notes":"加辣"},{"detail_id":"2623","order_id":"2330","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":null},{"detail_id":"2624","order_id":"2330","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"少飯"},{"detail_id":"2625","order_id":"2331","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":"走汁"},{"detail_id":"2626","order_id":"2331","item_id":"ITM-007","quantity":"2","snapshot_price":"56.00","notes":"加辣"},{"detail_id":"2627","order_id":"2331","item_id":"ITM-017","quantity":"2","snapshot_price":"68.00","notes":"走冰"},{"detail_id":"2628","order_id":"2332","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":"少飯"},{"detail_id":"2629","order_id":"2332","item_id":"ITM-017","quantity":"1","snapshot_price":"68.00","notes":"少辣"},{"detail_id":"2630","order_id":"2332","item_id":"ITM-006","quantity":"2","snapshot_price":"58.00","notes":"走冰"},{"detail_id":"2631","order_id":"2333","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":null},{"detail_id":"2632","order_id":"2333","item_id":"ITM-019","quantity":"1","snapshot_price":"15.00","notes":"走冰"},{"detail_id":"2633","order_id":"2333","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":"多飯"},{"detail_id":"2634","order_id":"2333","item_id":"ITM-009","quantity":"1","snapshot_price":"60.00","notes":"多飯"},{"detail_id":"2635","order_id":"2334","item_id":"ITM-018","quantity":"2","snapshot_price":"38.00","notes":"走汁"},{"detail_id":"2636","order_id":"2334","item_id":"ITM-021","quantity":"1","snapshot_price":"14.00","notes":"走冰"},{"detail_id":"2637","order_id":"2335","item_id":"ITM-002","quantity":"1","snapshot_price":"18.00","notes":"加辣"},{"detail_id":"2638","order_id":"2335","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":null},{"detail_id":"2639","order_id":"2335","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"加辣"},{"detail_id":"2640","order_id":"2336","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"少飯"},{"detail_id":"2641","order_id":"2336","item_id":"ITM-022","quantity":"3","snapshot_price":"12.00","notes":"走蔥"},{"detail_id":"2642","order_id":"2336","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":"走蔥"},{"detail_id":"2643","order_id":"2337","item_id":"ITM-006","quantity":"2","snapshot_price":"58.00","notes":"走蔥"},{"detail_id":"2644","order_id":"2338","item_id":"ITM-018","quantity":"1","snapshot_price":"38.00","notes":"少飯"},{"detail_id":"2645","order_id":"2339","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"少飯"},{"detail_id":"2646","order_id":"2339","item_id":"ITM-013","quantity":"1","snapshot_price":"66.00","notes":null},{"detail_id":"2647","order_id":"2340","item_id":"ITM-008","quantity":"3","snapshot_price":"54.00","notes":"少飯"},{"detail_id":"2648","order_id":"2340","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":"少辣"},{"detail_id":"2649","order_id":"2341","item_id":"ITM-024","quantity":"2","snapshot_price":"18.00","notes":"少飯"},{"detail_id":"2650","order_id":"2342","item_id":"ITM-010","quantity":"1","snapshot_price":"48.00","notes":null},{"detail_id":"2651","order_id":"2342","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":null},{"detail_id":"2652","order_id":"2342","item_id":"ITM-024","quantity":"2","snapshot_price":"18.00","notes":"走汁"},{"detail_id":"2653","order_id":"2343","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":null},{"detail_id":"2654","order_id":"2343","item_id":"ITM-007","quantity":"2","snapshot_price":"56.00","notes":"走冰"},{"detail_id":"2655","order_id":"2343","item_id":"ITM-002","quantity":"1","snapshot_price":"18.00","notes":"多飯"},{"detail_id":"2656","order_id":"2344","item_id":"ITM-021","quantity":"1","snapshot_price":"14.00","notes":"多飯"},{"detail_id":"2657","order_id":"2345","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":"多飯"},{"detail_id":"2658","order_id":"2346","item_id":"ITM-009","quantity":"1","snapshot_price":"60.00","notes":"走冰"},{"detail_id":"2659","order_id":"2347","item_id":"ITM-015","quantity":"1","snapshot_price":"138.00","notes":"多飯"},{"detail_id":"2660","order_id":"2347","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":null},{"detail_id":"2661","order_id":"2348","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":null},{"detail_id":"2662","order_id":"2349","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":null},{"detail_id":"2663","order_id":"2349","item_id":"ITM-013","quantity":"2","snapshot_price":"66.00","notes":"少飯"},{"detail_id":"2664","order_id":"2349","item_id":"ITM-021","quantity":"1","snapshot_price":"14.00","notes":null},{"detail_id":"2665","order_id":"2349","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":null},{"detail_id":"2666","order_id":"2350","item_id":"ITM-015","quantity":"2","snapshot_price":"138.00","notes":null},{"detail_id":"2667","order_id":"2351","item_id":"ITM-017","quantity":"1","snapshot_price":"68.00","notes":"少辣"},{"detail_id":"2668","order_id":"2351","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"少飯"},{"detail_id":"2669","order_id":"2352","item_id":"ITM-015","quantity":"2","snapshot_price":"138.00","notes":"走蔥"},{"detail_id":"2670","order_id":"2352","item_id":"ITM-001","quantity":"2","snapshot_price":"55.00","notes":"走冰"},{"detail_id":"2671","order_id":"2353","item_id":"ITM-006","quantity":"2","snapshot_price":"58.00","notes":null},{"detail_id":"2672","order_id":"2354","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":"走冰"},{"detail_id":"2673","order_id":"2354","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":null},{"detail_id":"2674","order_id":"2355","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"多飯"},{"detail_id":"2675","order_id":"2356","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":"走冰"},{"detail_id":"2676","order_id":"2357","item_id":"ITM-018","quantity":"1","snapshot_price":"38.00","notes":"走汁"},{"detail_id":"2677","order_id":"2358","item_id":"ITM-018","quantity":"1","snapshot_price":"38.00","notes":"走汁"},{"detail_id":"2678","order_id":"2359","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"走汁"},{"detail_id":"2679","order_id":"2360","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":"走蔥"},{"detail_id":"2680","order_id":"2360","item_id":"ITM-017","quantity":"2","snapshot_price":"68.00","notes":"少冰"},{"detail_id":"2681","order_id":"2361","item_id":"ITM-013","quantity":"1","snapshot_price":"66.00","notes":null},{"detail_id":"2682","order_id":"2361","item_id":"ITM-018","quantity":"1","snapshot_price":"38.00","notes":null},{"detail_id":"2683","order_id":"2362","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"加辣"},{"detail_id":"2684","order_id":"2363","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":"走冰"},{"detail_id":"2685","order_id":"2363","item_id":"ITM-021","quantity":"2","snapshot_price":"14.00","notes":"走蔥"},{"detail_id":"2686","order_id":"2363","item_id":"ITM-002","quantity":"1","snapshot_price":"18.00","notes":"少冰"},{"detail_id":"2687","order_id":"2363","item_id":"ITM-013","quantity":"1","snapshot_price":"66.00","notes":"走蔥"},{"detail_id":"2688","order_id":"2364","item_id":"ITM-009","quantity":"1","snapshot_price":"60.00","notes":null},{"detail_id":"2689","order_id":"2364","item_id":"ITM-012","quantity":"1","snapshot_price":"56.00","notes":"走蔥"},{"detail_id":"2690","order_id":"2364","item_id":"ITM-017","quantity":"1","snapshot_price":"68.00","notes":"走汁"},{"detail_id":"2691","order_id":"2365","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":"加辣"},{"detail_id":"2692","order_id":"2365","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":null},{"detail_id":"2693","order_id":"2366","item_id":"ITM-018","quantity":"1","snapshot_price":"38.00","notes":"少飯"},{"detail_id":"2694","order_id":"2366","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":null},{"detail_id":"2695","order_id":"2366","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"多飯"},{"detail_id":"2696","order_id":"2367","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":"少辣"},{"detail_id":"2697","order_id":"2367","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"多飯"},{"detail_id":"2698","order_id":"2368","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":"多飯"},{"detail_id":"2699","order_id":"2368","item_id":"ITM-007","quantity":"1","snapshot_price":"56.00","notes":"走汁"},{"detail_id":"2700","order_id":"2369","item_id":"ITM-016","quantity":"3","snapshot_price":"168.00","notes":"少飯"},{"detail_id":"2701","order_id":"2369","item_id":"ITM-010","quantity":"1","snapshot_price":"48.00","notes":"少冰"},{"detail_id":"2702","order_id":"2370","item_id":"ITM-010","quantity":"2","snapshot_price":"48.00","notes":"少飯"},{"detail_id":"2703","order_id":"2370","item_id":"ITM-012","quantity":"1","snapshot_price":"56.00","notes":"走蔥"},{"detail_id":"2704","order_id":"2370","item_id":"ITM-001","quantity":"2","snapshot_price":"55.00","notes":"加辣"},{"detail_id":"2705","order_id":"2370","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"多飯"},{"detail_id":"2706","order_id":"2371","item_id":"ITM-006","quantity":"2","snapshot_price":"58.00","notes":null},{"detail_id":"2707","order_id":"2371","item_id":"ITM-010","quantity":"2","snapshot_price":"48.00","notes":"走蔥"},{"detail_id":"2708","order_id":"2372","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":"走蔥"},{"detail_id":"2709","order_id":"2373","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":"走汁"},{"detail_id":"2710","order_id":"2373","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":"走冰"},{"detail_id":"2711","order_id":"2374","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":"走蔥"},{"detail_id":"2712","order_id":"2374","item_id":"ITM-023","quantity":"2","snapshot_price":"22.00","notes":"走蔥"},{"detail_id":"2713","order_id":"2374","item_id":"ITM-012","quantity":"3","snapshot_price":"56.00","notes":"走蔥"},{"detail_id":"2714","order_id":"2375","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":"少飯"},{"detail_id":"2715","order_id":"2376","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":"少飯"},{"detail_id":"2716","order_id":"2376","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"多飯"},{"detail_id":"2717","order_id":"2376","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"走汁"},{"detail_id":"2718","order_id":"2377","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":"加辣"},{"detail_id":"2719","order_id":"2377","item_id":"ITM-009","quantity":"1","snapshot_price":"60.00","notes":"走蔥"},{"detail_id":"2720","order_id":"2378","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"加辣"},{"detail_id":"2721","order_id":"2378","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"多飯"},{"detail_id":"2722","order_id":"2379","item_id":"ITM-021","quantity":"2","snapshot_price":"14.00","notes":"走蔥"},{"detail_id":"2723","order_id":"2380","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":null},{"detail_id":"2724","order_id":"2381","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":null},{"detail_id":"2725","order_id":"2382","item_id":"ITM-016","quantity":"2","snapshot_price":"168.00","notes":"少冰"},{"detail_id":"2726","order_id":"2382","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":"少辣"},{"detail_id":"2727","order_id":"2383","item_id":"ITM-022","quantity":"1","snapshot_price":"12.00","notes":null},{"detail_id":"2728","order_id":"2383","item_id":"ITM-013","quantity":"1","snapshot_price":"66.00","notes":"走冰"},{"detail_id":"2729","order_id":"2383","item_id":"ITM-010","quantity":"1","snapshot_price":"48.00","notes":"走汁"},{"detail_id":"2730","order_id":"2384","item_id":"ITM-002","quantity":"2","snapshot_price":"18.00","notes":null},{"detail_id":"2731","order_id":"2385","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":"走汁"},{"detail_id":"2732","order_id":"2385","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":"走蔥"},{"detail_id":"2733","order_id":"2386","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"走蔥"},{"detail_id":"2734","order_id":"2386","item_id":"ITM-010","quantity":"1","snapshot_price":"48.00","notes":"少冰"},{"detail_id":"2735","order_id":"2387","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"多飯"},{"detail_id":"2736","order_id":"2387","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":"少辣"},{"detail_id":"2737","order_id":"2387","item_id":"ITM-011","quantity":"2","snapshot_price":"44.00","notes":"走汁"},{"detail_id":"2738","order_id":"2388","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"多飯"},{"detail_id":"2739","order_id":"2388","item_id":"ITM-001","quantity":"2","snapshot_price":"55.00","notes":"少辣"},{"detail_id":"2740","order_id":"2388","item_id":"ITM-018","quantity":"1","snapshot_price":"38.00","notes":"少飯"},{"detail_id":"2741","order_id":"2389","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":"加辣"},{"detail_id":"2742","order_id":"2389","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"走蔥"},{"detail_id":"2743","order_id":"2389","item_id":"ITM-017","quantity":"2","snapshot_price":"68.00","notes":"加辣"},{"detail_id":"2744","order_id":"2390","item_id":"ITM-010","quantity":"2","snapshot_price":"48.00","notes":"少冰"},{"detail_id":"2745","order_id":"2391","item_id":"ITM-019","quantity":"2","snapshot_price":"15.00","notes":null},{"detail_id":"2746","order_id":"2392","item_id":"ITM-012","quantity":"1","snapshot_price":"56.00","notes":null},{"detail_id":"2747","order_id":"2393","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":"少冰"},{"detail_id":"2748","order_id":"2393","item_id":"ITM-015","quantity":"2","snapshot_price":"138.00","notes":"少飯"},{"detail_id":"2749","order_id":"2393","item_id":"ITM-022","quantity":"1","snapshot_price":"12.00","notes":"走蔥"},{"detail_id":"2750","order_id":"2394","item_id":"ITM-022","quantity":"1","snapshot_price":"12.00","notes":"走冰"},{"detail_id":"2751","order_id":"2394","item_id":"ITM-014","quantity":"2","snapshot_price":"42.00","notes":"少辣"},{"detail_id":"2752","order_id":"2395","item_id":"ITM-012","quantity":"1","snapshot_price":"56.00","notes":"少冰"},{"detail_id":"2753","order_id":"2395","item_id":"ITM-013","quantity":"2","snapshot_price":"66.00","notes":"走冰"},{"detail_id":"2754","order_id":"2395","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":"走冰"},{"detail_id":"2755","order_id":"2396","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":"少辣"},{"detail_id":"2756","order_id":"2396","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":"走汁"},{"detail_id":"2757","order_id":"2396","item_id":"ITM-010","quantity":"3","snapshot_price":"48.00","notes":"少辣"},{"detail_id":"2758","order_id":"2397","item_id":"ITM-008","quantity":"2","snapshot_price":"54.00","notes":"加辣"},{"detail_id":"2759","order_id":"2397","item_id":"ITM-002","quantity":"1","snapshot_price":"18.00","notes":null},{"detail_id":"2760","order_id":"2397","item_id":"ITM-015","quantity":"1","snapshot_price":"138.00","notes":"走蔥"},{"detail_id":"2761","order_id":"2397","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":"少飯"},{"detail_id":"2762","order_id":"2398","item_id":"ITM-021","quantity":"1","snapshot_price":"14.00","notes":null},{"detail_id":"2763","order_id":"2398","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":null},{"detail_id":"2764","order_id":"2399","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":null},{"detail_id":"2765","order_id":"2399","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"走汁"},{"detail_id":"2766","order_id":"2399","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"少辣"},{"detail_id":"2767","order_id":"2400","item_id":"ITM-013","quantity":"2","snapshot_price":"66.00","notes":null},{"detail_id":"2768","order_id":"2400","item_id":"ITM-007","quantity":"2","snapshot_price":"56.00","notes":"少飯"},{"detail_id":"2769","order_id":"2400","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"走蔥"},{"detail_id":"2770","order_id":"2400","item_id":"ITM-010","quantity":"1","snapshot_price":"48.00","notes":"少飯"},{"detail_id":"2771","order_id":"2401","item_id":"ITM-022","quantity":"1","snapshot_price":"12.00","notes":"少辣"},{"detail_id":"2772","order_id":"2401","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"多飯"},{"detail_id":"2773","order_id":"2402","item_id":"ITM-017","quantity":"1","snapshot_price":"68.00","notes":"走汁"},{"detail_id":"2774","order_id":"2403","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"走蔥"},{"detail_id":"2775","order_id":"2403","item_id":"ITM-017","quantity":"1","snapshot_price":"68.00","notes":"少飯"},{"detail_id":"2776","order_id":"2403","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":null},{"detail_id":"2777","order_id":"2404","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":"少飯"},{"detail_id":"2778","order_id":"2405","item_id":"ITM-023","quantity":"2","snapshot_price":"22.00","notes":"走冰"},{"detail_id":"2779","order_id":"2406","item_id":"ITM-007","quantity":"2","snapshot_price":"56.00","notes":"少辣"},{"detail_id":"2780","order_id":"2406","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":"多飯"},{"detail_id":"2781","order_id":"2407","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":null},{"detail_id":"2782","order_id":"2407","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"少飯"},{"detail_id":"2783","order_id":"2407","item_id":"ITM-013","quantity":"2","snapshot_price":"66.00","notes":"走冰"},{"detail_id":"2784","order_id":"2408","item_id":"ITM-009","quantity":"1","snapshot_price":"60.00","notes":"少冰"},{"detail_id":"2785","order_id":"2409","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":null},{"detail_id":"2786","order_id":"2410","item_id":"ITM-015","quantity":"1","snapshot_price":"138.00","notes":"走冰"},{"detail_id":"2787","order_id":"2410","item_id":"ITM-007","quantity":"1","snapshot_price":"56.00","notes":"走汁"},{"detail_id":"2788","order_id":"2411","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":"少辣"},{"detail_id":"2789","order_id":"2411","item_id":"ITM-007","quantity":"3","snapshot_price":"56.00","notes":"走汁"},{"detail_id":"2790","order_id":"2412","item_id":"ITM-015","quantity":"1","snapshot_price":"138.00","notes":null},{"detail_id":"2791","order_id":"2412","item_id":"ITM-010","quantity":"1","snapshot_price":"48.00","notes":"加辣"},{"detail_id":"2792","order_id":"2412","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"加辣"},{"detail_id":"2793","order_id":"2412","item_id":"ITM-013","quantity":"1","snapshot_price":"66.00","notes":"少辣"},{"detail_id":"2794","order_id":"2413","item_id":"ITM-001","quantity":"2","snapshot_price":"55.00","notes":"走汁"},{"detail_id":"2795","order_id":"2414","item_id":"ITM-022","quantity":"1","snapshot_price":"12.00","notes":"少冰"},{"detail_id":"2796","order_id":"2414","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"走冰"},{"detail_id":"2797","order_id":"2415","item_id":"ITM-002","quantity":"2","snapshot_price":"18.00","notes":"少飯"},{"detail_id":"2798","order_id":"2415","item_id":"ITM-018","quantity":"1","snapshot_price":"38.00","notes":null},{"detail_id":"2799","order_id":"2415","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"少飯"},{"detail_id":"2800","order_id":"2415","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":null},{"detail_id":"2801","order_id":"2416","item_id":"ITM-015","quantity":"1","snapshot_price":"138.00","notes":null},{"detail_id":"2802","order_id":"2417","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":null},{"detail_id":"2803","order_id":"2418","item_id":"ITM-012","quantity":"1","snapshot_price":"56.00","notes":null},{"detail_id":"2804","order_id":"2418","item_id":"ITM-007","quantity":"2","snapshot_price":"56.00","notes":null},{"detail_id":"2805","order_id":"2419","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":"走蔥"},{"detail_id":"2806","order_id":"2420","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"少冰"},{"detail_id":"2807","order_id":"2420","item_id":"ITM-019","quantity":"1","snapshot_price":"15.00","notes":"走蔥"},{"detail_id":"2808","order_id":"2421","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":"加辣"},{"detail_id":"2809","order_id":"2422","item_id":"ITM-022","quantity":"1","snapshot_price":"12.00","notes":"走汁"},{"detail_id":"2810","order_id":"2422","item_id":"ITM-019","quantity":"1","snapshot_price":"15.00","notes":"少飯"},{"detail_id":"2811","order_id":"2423","item_id":"ITM-009","quantity":"2","snapshot_price":"60.00","notes":"加辣"},{"detail_id":"2812","order_id":"2423","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"少冰"},{"detail_id":"2813","order_id":"2423","item_id":"ITM-010","quantity":"1","snapshot_price":"48.00","notes":"少辣"},{"detail_id":"2814","order_id":"2423","item_id":"ITM-017","quantity":"1","snapshot_price":"68.00","notes":"多飯"},{"detail_id":"2815","order_id":"2424","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"走冰"},{"detail_id":"2816","order_id":"2424","item_id":"ITM-007","quantity":"1","snapshot_price":"56.00","notes":"走蔥"},{"detail_id":"2817","order_id":"2425","item_id":"ITM-005","quantity":"2","snapshot_price":"52.00","notes":"少飯"},{"detail_id":"2818","order_id":"2426","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":null},{"detail_id":"2819","order_id":"2426","item_id":"ITM-017","quantity":"1","snapshot_price":"68.00","notes":"少辣"},{"detail_id":"2820","order_id":"2427","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":null},{"detail_id":"2821","order_id":"2427","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":"加辣"},{"detail_id":"2822","order_id":"2428","item_id":"ITM-022","quantity":"1","snapshot_price":"12.00","notes":"走蔥"},{"detail_id":"2823","order_id":"2428","item_id":"ITM-015","quantity":"1","snapshot_price":"138.00","notes":null},{"detail_id":"2824","order_id":"2429","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":"走汁"},{"detail_id":"2825","order_id":"2430","item_id":"ITM-022","quantity":"1","snapshot_price":"12.00","notes":"少辣"},{"detail_id":"2826","order_id":"2431","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"多飯"},{"detail_id":"2827","order_id":"2431","item_id":"ITM-012","quantity":"1","snapshot_price":"56.00","notes":"多飯"},{"detail_id":"2828","order_id":"2431","item_id":"ITM-002","quantity":"3","snapshot_price":"18.00","notes":"少飯"},{"detail_id":"2829","order_id":"2432","item_id":"ITM-018","quantity":"2","snapshot_price":"38.00","notes":null},{"detail_id":"2830","order_id":"2433","item_id":"ITM-018","quantity":"1","snapshot_price":"38.00","notes":"少冰"},{"detail_id":"2831","order_id":"2433","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":"加辣"},{"detail_id":"2832","order_id":"2433","item_id":"ITM-003","quantity":"2","snapshot_price":"62.00","notes":null},{"detail_id":"2833","order_id":"2434","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":"走冰"},{"detail_id":"2834","order_id":"2435","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"少冰"},{"detail_id":"2835","order_id":"2435","item_id":"ITM-021","quantity":"1","snapshot_price":"14.00","notes":"少辣"},{"detail_id":"2836","order_id":"2436","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"少辣"},{"detail_id":"2837","order_id":"2437","item_id":"ITM-013","quantity":"1","snapshot_price":"66.00","notes":"少辣"},{"detail_id":"2838","order_id":"2437","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":"少冰"},{"detail_id":"2839","order_id":"2437","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"加辣"},{"detail_id":"2840","order_id":"2438","item_id":"ITM-007","quantity":"1","snapshot_price":"56.00","notes":"加辣"},{"detail_id":"2841","order_id":"2438","item_id":"ITM-006","quantity":"2","snapshot_price":"58.00","notes":null},{"detail_id":"2842","order_id":"2439","item_id":"ITM-015","quantity":"1","snapshot_price":"138.00","notes":"走冰"},{"detail_id":"2843","order_id":"2440","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"加辣"},{"detail_id":"2844","order_id":"2440","item_id":"ITM-014","quantity":"2","snapshot_price":"42.00","notes":null},{"detail_id":"2845","order_id":"2440","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"少冰"},{"detail_id":"2846","order_id":"2441","item_id":"ITM-007","quantity":"1","snapshot_price":"56.00","notes":"少飯"},{"detail_id":"2847","order_id":"2441","item_id":"ITM-018","quantity":"1","snapshot_price":"38.00","notes":"走蔥"},{"detail_id":"2848","order_id":"2441","item_id":"ITM-014","quantity":"2","snapshot_price":"42.00","notes":"少冰"},{"detail_id":"2849","order_id":"2442","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"走蔥"},{"detail_id":"2850","order_id":"2442","item_id":"ITM-006","quantity":"2","snapshot_price":"58.00","notes":"走汁"},{"detail_id":"2851","order_id":"2443","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":"少辣"},{"detail_id":"2852","order_id":"2444","item_id":"ITM-002","quantity":"1","snapshot_price":"18.00","notes":null},{"detail_id":"2853","order_id":"2444","item_id":"ITM-010","quantity":"1","snapshot_price":"48.00","notes":null},{"detail_id":"2854","order_id":"2444","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"少辣"},{"detail_id":"2855","order_id":"2445","item_id":"ITM-024","quantity":"2","snapshot_price":"18.00","notes":null},{"detail_id":"2856","order_id":"2446","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":null},{"detail_id":"2857","order_id":"2447","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":"走汁"},{"detail_id":"2858","order_id":"2447","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":"走蔥"},{"detail_id":"2859","order_id":"2447","item_id":"ITM-010","quantity":"2","snapshot_price":"48.00","notes":"走蔥"},{"detail_id":"2860","order_id":"2447","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":"走冰"},{"detail_id":"2861","order_id":"2448","item_id":"ITM-013","quantity":"1","snapshot_price":"66.00","notes":"走蔥"},{"detail_id":"2862","order_id":"2449","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":null},{"detail_id":"2863","order_id":"2450","item_id":"ITM-019","quantity":"1","snapshot_price":"15.00","notes":null},{"detail_id":"2864","order_id":"2450","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":"加辣"},{"detail_id":"2865","order_id":"2451","item_id":"ITM-006","quantity":"2","snapshot_price":"58.00","notes":null},{"detail_id":"2866","order_id":"2451","item_id":"ITM-018","quantity":"2","snapshot_price":"38.00","notes":"走汁"},{"detail_id":"2867","order_id":"2451","item_id":"ITM-024","quantity":"2","snapshot_price":"18.00","notes":"多飯"},{"detail_id":"2868","order_id":"2452","item_id":"ITM-013","quantity":"1","snapshot_price":"66.00","notes":"走汁"},{"detail_id":"2869","order_id":"2453","item_id":"ITM-007","quantity":"1","snapshot_price":"56.00","notes":"走冰"},{"detail_id":"2870","order_id":"2454","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":null},{"detail_id":"2871","order_id":"2454","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":"少辣"},{"detail_id":"2872","order_id":"2455","item_id":"ITM-001","quantity":"2","snapshot_price":"55.00","notes":"加辣"},{"detail_id":"2873","order_id":"2456","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":null},{"detail_id":"2874","order_id":"2457","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":null},{"detail_id":"2875","order_id":"2457","item_id":"ITM-016","quantity":"2","snapshot_price":"168.00","notes":"走冰"},{"detail_id":"2876","order_id":"2458","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":null},{"detail_id":"2877","order_id":"2458","item_id":"ITM-001","quantity":"2","snapshot_price":"55.00","notes":"走冰"},{"detail_id":"2878","order_id":"2459","item_id":"ITM-024","quantity":"2","snapshot_price":"18.00","notes":"多飯"},{"detail_id":"2879","order_id":"2460","item_id":"ITM-012","quantity":"1","snapshot_price":"56.00","notes":"多飯"},{"detail_id":"2880","order_id":"2461","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":"多飯"},{"detail_id":"2881","order_id":"2461","item_id":"ITM-007","quantity":"1","snapshot_price":"56.00","notes":null},{"detail_id":"2882","order_id":"2462","item_id":"ITM-002","quantity":"1","snapshot_price":"18.00","notes":"少飯"},{"detail_id":"2883","order_id":"2462","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"多飯"},{"detail_id":"2884","order_id":"2462","item_id":"ITM-015","quantity":"2","snapshot_price":"138.00","notes":"走蔥"},{"detail_id":"2885","order_id":"2463","item_id":"ITM-009","quantity":"1","snapshot_price":"60.00","notes":"走蔥"},{"detail_id":"2886","order_id":"2463","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"走蔥"},{"detail_id":"2887","order_id":"2464","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":"多飯"},{"detail_id":"2888","order_id":"2465","item_id":"ITM-021","quantity":"1","snapshot_price":"14.00","notes":"加辣"},{"detail_id":"2889","order_id":"2465","item_id":"ITM-017","quantity":"1","snapshot_price":"68.00","notes":"多飯"},{"detail_id":"2890","order_id":"2465","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":"走冰"},{"detail_id":"2891","order_id":"2465","item_id":"ITM-024","quantity":"2","snapshot_price":"18.00","notes":"少冰"},{"detail_id":"2892","order_id":"2466","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"走汁"},{"detail_id":"2893","order_id":"2467","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":"少辣"},{"detail_id":"2894","order_id":"2467","item_id":"ITM-013","quantity":"1","snapshot_price":"66.00","notes":null},{"detail_id":"2895","order_id":"2467","item_id":"ITM-011","quantity":"2","snapshot_price":"44.00","notes":null},{"detail_id":"2896","order_id":"2468","item_id":"ITM-017","quantity":"1","snapshot_price":"68.00","notes":"多飯"},{"detail_id":"2897","order_id":"2469","item_id":"ITM-007","quantity":"1","snapshot_price":"56.00","notes":null},{"detail_id":"2898","order_id":"2469","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":"少辣"},{"detail_id":"2899","order_id":"2470","item_id":"ITM-021","quantity":"1","snapshot_price":"14.00","notes":null},{"detail_id":"2900","order_id":"2471","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"走汁"},{"detail_id":"2901","order_id":"2471","item_id":"ITM-012","quantity":"2","snapshot_price":"56.00","notes":"走冰"},{"detail_id":"2902","order_id":"2472","item_id":"ITM-021","quantity":"1","snapshot_price":"14.00","notes":"加辣"},{"detail_id":"2903","order_id":"2473","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":null},{"detail_id":"2904","order_id":"2474","item_id":"ITM-020","quantity":"2","snapshot_price":"20.00","notes":"走蔥"},{"detail_id":"2905","order_id":"2474","item_id":"ITM-006","quantity":"2","snapshot_price":"58.00","notes":"走蔥"},{"detail_id":"2906","order_id":"2475","item_id":"ITM-013","quantity":"1","snapshot_price":"66.00","notes":"少辣"},{"detail_id":"2907","order_id":"2475","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"走蔥"},{"detail_id":"2908","order_id":"2476","item_id":"ITM-002","quantity":"1","snapshot_price":"18.00","notes":"多飯"},{"detail_id":"2909","order_id":"2476","item_id":"ITM-017","quantity":"2","snapshot_price":"68.00","notes":"多飯"},{"detail_id":"2910","order_id":"2476","item_id":"ITM-007","quantity":"1","snapshot_price":"56.00","notes":null},{"detail_id":"2911","order_id":"2476","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":"走冰"},{"detail_id":"2912","order_id":"2477","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":null},{"detail_id":"2913","order_id":"2477","item_id":"ITM-008","quantity":"2","snapshot_price":"54.00","notes":"走汁"},{"detail_id":"2914","order_id":"2477","item_id":"ITM-019","quantity":"1","snapshot_price":"15.00","notes":null},{"detail_id":"2915","order_id":"2478","item_id":"ITM-002","quantity":"1","snapshot_price":"18.00","notes":null},{"detail_id":"2916","order_id":"2478","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":"走汁"},{"detail_id":"2917","order_id":"2479","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":"少冰"},{"detail_id":"2918","order_id":"2480","item_id":"ITM-012","quantity":"1","snapshot_price":"56.00","notes":"走冰"},{"detail_id":"2919","order_id":"2481","item_id":"ITM-010","quantity":"2","snapshot_price":"48.00","notes":"加辣"},{"detail_id":"2920","order_id":"2482","item_id":"ITM-020","quantity":"1","snapshot_price":"20.00","notes":"少辣"},{"detail_id":"2921","order_id":"2482","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"少辣"},{"detail_id":"2922","order_id":"2483","item_id":"ITM-014","quantity":"1","snapshot_price":"42.00","notes":"走汁"},{"detail_id":"2923","order_id":"2484","item_id":"ITM-013","quantity":"2","snapshot_price":"66.00","notes":"走汁"},{"detail_id":"2924","order_id":"2484","item_id":"ITM-009","quantity":"1","snapshot_price":"60.00","notes":"走蔥"},{"detail_id":"2925","order_id":"2484","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"少冰"},{"detail_id":"2926","order_id":"2484","item_id":"ITM-016","quantity":"1","snapshot_price":"168.00","notes":"走汁"},{"detail_id":"2927","order_id":"2485","item_id":"ITM-001","quantity":"1","snapshot_price":"55.00","notes":"加辣"},{"detail_id":"2928","order_id":"2485","item_id":"ITM-019","quantity":"1","snapshot_price":"15.00","notes":"少冰"},{"detail_id":"2929","order_id":"2486","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"少冰"},{"detail_id":"2930","order_id":"2487","item_id":"ITM-023","quantity":"1","snapshot_price":"22.00","notes":"少飯"},{"detail_id":"2931","order_id":"2487","item_id":"ITM-007","quantity":"1","snapshot_price":"56.00","notes":"多飯"},{"detail_id":"2932","order_id":"2487","item_id":"ITM-005","quantity":"1","snapshot_price":"52.00","notes":"走汁"},{"detail_id":"2933","order_id":"2488","item_id":"ITM-008","quantity":"1","snapshot_price":"54.00","notes":"走冰"},{"detail_id":"2934","order_id":"2488","item_id":"ITM-003","quantity":"1","snapshot_price":"62.00","notes":"加辣"},{"detail_id":"2935","order_id":"2489","item_id":"ITM-022","quantity":"1","snapshot_price":"12.00","notes":null},{"detail_id":"2936","order_id":"2490","item_id":"ITM-006","quantity":"1","snapshot_price":"58.00","notes":"多飯"},{"detail_id":"2937","order_id":"2491","item_id":"ITM-024","quantity":"1","snapshot_price":"18.00","notes":"走蔥"},{"detail_id":"2938","order_id":"2491","item_id":"ITM-010","quantity":"2","snapshot_price":"48.00","notes":null},{"detail_id":"2939","order_id":"2492","item_id":"ITM-022","quantity":"2","snapshot_price":"12.00","notes":"加辣"},{"detail_id":"2940","order_id":"2493","item_id":"ITM-006","quantity":"2","snapshot_price":"58.00","notes":null},{"detail_id":"2941","order_id":"2494","item_id":"ITM-013","quantity":"1","snapshot_price":"66.00","notes":"少辣"},{"detail_id":"2942","order_id":"2495","item_id":"ITM-010","quantity":"1","snapshot_price":"48.00","notes":"少冰"},{"detail_id":"2943","order_id":"2495","item_id":"ITM-019","quantity":"2","snapshot_price":"15.00","notes":"少辣"},{"detail_id":"2944","order_id":"2495","item_id":"ITM-011","quantity":"1","snapshot_price":"44.00","notes":"多飯"},{"detail_id":"2945","order_id":"2495","item_id":"ITM-018","quantity":"1","snapshot_price":"38.00","notes":"多飯"},{"detail_id":"2946","order_id":"2496","item_id":"ITM-015","quantity":"2","snapshot_price":"138.00","notes":null}],"PAYMENT":[{"payment_id":"1406","order_id":"2297","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-26 14:21:38"},{"payment_id":"1407","order_id":"2298","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-26 22:01:17"},{"payment_id":"1408","order_id":"2299","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-26 12:39:39"},{"payment_id":"1409","order_id":"2300","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-26 13:04:14"},{"payment_id":"1410","order_id":"2301","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-26 20:23:17"},{"payment_id":"1411","order_id":"2302","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-26 19:37:54"},{"payment_id":"1412","order_id":"2303","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-26 20:36:39"},{"payment_id":"1413","order_id":"2304","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-26 12:23:13"},{"payment_id":"1414","order_id":"2305","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-10-26 20:08:22"},{"payment_id":"1415","order_id":"2305","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-26 20:09:27"},{"payment_id":"1416","order_id":"2306","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-10-26 15:59:53"},{"payment_id":"1417","order_id":"2306","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-26 16:01:32"},{"payment_id":"1418","order_id":"2307","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-27 18:44:07"},{"payment_id":"1419","order_id":"2308","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-27 20:51:36"},{"payment_id":"1420","order_id":"2309","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-27 13:13:53"},{"payment_id":"1421","order_id":"2310","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-10-27 20:20:49"},{"payment_id":"1422","order_id":"2310","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-27 20:22:45"},{"payment_id":"1423","order_id":"2311","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-27 14:00:23"},{"payment_id":"1424","order_id":"2312","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-27 14:03:24"},{"payment_id":"1425","order_id":"2313","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-27 19:23:31"},{"payment_id":"1426","order_id":"2314","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-27 20:04:40"},{"payment_id":"1427","order_id":"2315","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-27 12:59:36"},{"payment_id":"1428","order_id":"2316","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-27 16:24:09"},{"payment_id":"1429","order_id":"2317","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-27 14:52:23"},{"payment_id":"1430","order_id":"2318","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-27 22:13:47"},{"payment_id":"1431","order_id":"2319","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-27 19:14:27"},{"payment_id":"1432","order_id":"2320","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-27 19:43:11"},{"payment_id":"1433","order_id":"2321","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-27 13:25:56"},{"payment_id":"1434","order_id":"2322","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-27 18:57:58"},{"payment_id":"1435","order_id":"2323","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-27 20:16:55"},{"payment_id":"1436","order_id":"2324","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-27 18:56:45"},{"payment_id":"1437","order_id":"2325","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-27 12:49:40"},{"payment_id":"1438","order_id":"2326","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-28 11:53:51"},{"payment_id":"1439","order_id":"2327","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-28 12:08:29"},{"payment_id":"1440","order_id":"2328","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-28 12:30:21"},{"payment_id":"1441","order_id":"2329","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-28 12:06:19"},{"payment_id":"1442","order_id":"2330","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-28 16:37:29"},{"payment_id":"1443","order_id":"2331","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-28 21:31:19"},{"payment_id":"1444","order_id":"2332","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-28 19:29:11"},{"payment_id":"1445","order_id":"2333","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-28 21:14:25"},{"payment_id":"1446","order_id":"2334","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-28 18:13:47"},{"payment_id":"1447","order_id":"2335","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-10-28 21:03:27"},{"payment_id":"1448","order_id":"2335","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-28 21:04:59"},{"payment_id":"1449","order_id":"2336","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-28 12:16:03"},{"payment_id":"1450","order_id":"2337","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-10-28 19:30:47"},{"payment_id":"1451","order_id":"2337","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-28 19:32:28"},{"payment_id":"1452","order_id":"2338","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-28 13:15:42"},{"payment_id":"1453","order_id":"2339","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-28 18:54:56"},{"payment_id":"1454","order_id":"2340","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-28 14:21:55"},{"payment_id":"1455","order_id":"2341","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-29 13:58:49"},{"payment_id":"1456","order_id":"2342","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-29 18:44:16"},{"payment_id":"1457","order_id":"2343","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-29 17:55:05"},{"payment_id":"1458","order_id":"2344","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-29 15:30:41"},{"payment_id":"1459","order_id":"2345","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-29 19:17:26"},{"payment_id":"1460","order_id":"2346","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-29 13:44:09"},{"payment_id":"1461","order_id":"2347","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-29 14:38:19"},{"payment_id":"1462","order_id":"2348","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-29 17:05:26"},{"payment_id":"1463","order_id":"2349","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-29 20:14:28"},{"payment_id":"1464","order_id":"2350","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-29 17:34:41"},{"payment_id":"1465","order_id":"2351","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-29 13:39:43"},{"payment_id":"1466","order_id":"2352","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-29 14:05:46"},{"payment_id":"1467","order_id":"2354","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-10-29 12:41:46"},{"payment_id":"1468","order_id":"2354","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-29 12:42:52"},{"payment_id":"1469","order_id":"2355","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-29 19:29:49"},{"payment_id":"1470","order_id":"2356","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-29 19:11:59"},{"payment_id":"1471","order_id":"2357","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-29 20:10:46"},{"payment_id":"1472","order_id":"2358","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-30 11:07:03"},{"payment_id":"1473","order_id":"2359","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-30 19:43:34"},{"payment_id":"1474","order_id":"2360","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-10-30 19:28:47"},{"payment_id":"1475","order_id":"2360","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-30 19:29:17"},{"payment_id":"1476","order_id":"2361","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-10-30 11:48:14"},{"payment_id":"1477","order_id":"2361","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-30 11:48:59"},{"payment_id":"1478","order_id":"2363","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-30 16:41:46"},{"payment_id":"1479","order_id":"2364","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-30 13:11:04"},{"payment_id":"1480","order_id":"2365","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-30 22:16:32"},{"payment_id":"1481","order_id":"2366","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-30 15:43:46"},{"payment_id":"1482","order_id":"2367","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-10-30 14:45:05"},{"payment_id":"1483","order_id":"2367","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-30 14:45:56"},{"payment_id":"1484","order_id":"2369","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-30 21:18:40"},{"payment_id":"1485","order_id":"2370","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-30 18:52:57"},{"payment_id":"1486","order_id":"2371","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-30 13:28:40"},{"payment_id":"1487","order_id":"2372","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-30 11:54:08"},{"payment_id":"1488","order_id":"2373","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-30 21:58:44"},{"payment_id":"1489","order_id":"2374","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-31 15:23:34"},{"payment_id":"1490","order_id":"2375","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-31 19:57:58"},{"payment_id":"1491","order_id":"2376","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-31 17:10:06"},{"payment_id":"1492","order_id":"2377","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-31 19:56:55"},{"payment_id":"1493","order_id":"2378","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-31 14:00:31"},{"payment_id":"1494","order_id":"2379","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-31 11:48:00"},{"payment_id":"1495","order_id":"2380","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-31 17:38:39"},{"payment_id":"1496","order_id":"2381","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-31 19:28:15"},{"payment_id":"1497","order_id":"2382","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-31 13:15:48"},{"payment_id":"1498","order_id":"2383","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-31 14:53:18"},{"payment_id":"1499","order_id":"2385","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-31 15:41:26"},{"payment_id":"1500","order_id":"2386","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-31 13:06:52"},{"payment_id":"1501","order_id":"2387","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-31 12:27:25"},{"payment_id":"1502","order_id":"2388","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-31 12:45:16"},{"payment_id":"1503","order_id":"2389","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-31 12:04:31"},{"payment_id":"1504","order_id":"2390","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-31 19:27:01"},{"payment_id":"1505","order_id":"2391","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-31 13:05:50"},{"payment_id":"1506","order_id":"2392","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-31 13:09:09"},{"payment_id":"1507","order_id":"2393","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-10-31 14:42:13"},{"payment_id":"1508","order_id":"2393","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-31 14:43:53"},{"payment_id":"1509","order_id":"2394","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-31 19:51:35"},{"payment_id":"1510","order_id":"2396","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-31 21:38:43"},{"payment_id":"1511","order_id":"2397","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-31 12:21:37"},{"payment_id":"1512","order_id":"2398","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-31 12:54:37"},{"payment_id":"1513","order_id":"2399","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-31 19:09:54"},{"payment_id":"1514","order_id":"2400","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-10-31 21:20:46"},{"payment_id":"1515","order_id":"2401","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-31 13:17:55"},{"payment_id":"1516","order_id":"2402","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-31 19:05:00"},{"payment_id":"1517","order_id":"2403","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-10-31 12:50:34"},{"payment_id":"1518","order_id":"2404","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-10-31 11:37:01"},{"payment_id":"1519","order_id":"2406","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-10-31 21:14:04"},{"payment_id":"1520","order_id":"2407","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-01 12:12:55"},{"payment_id":"1521","order_id":"2408","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-01 19:40:50"},{"payment_id":"1522","order_id":"2409","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-01 21:52:24"},{"payment_id":"1523","order_id":"2410","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-11-01 18:15:39"},{"payment_id":"1524","order_id":"2411","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-11-01 18:18:42"},{"payment_id":"1525","order_id":"2412","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-01 13:36:22"},{"payment_id":"1526","order_id":"2413","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-11-01 18:27:20"},{"payment_id":"1527","order_id":"2414","payment_method":"CASH","status":"REFUNDED","paid_at":"2026-11-01 19:25:35"},{"payment_id":"1528","order_id":"2415","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-11-01 21:19:02"},{"payment_id":"1529","order_id":"2416","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-01 12:10:44"},{"payment_id":"1530","order_id":"2417","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-01 19:25:35"},{"payment_id":"1531","order_id":"2418","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-01 15:09:55"},{"payment_id":"1532","order_id":"2419","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-11-01 13:54:21"},{"payment_id":"1533","order_id":"2420","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-01 18:34:33"},{"payment_id":"1534","order_id":"2421","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-11-01 15:37:58"},{"payment_id":"1535","order_id":"2421","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-01 15:39:08"},{"payment_id":"1536","order_id":"2423","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-01 13:15:01"},{"payment_id":"1537","order_id":"2424","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-01 16:37:21"},{"payment_id":"1538","order_id":"2425","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-01 14:00:55"},{"payment_id":"1539","order_id":"2426","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-11-01 13:16:40"},{"payment_id":"1540","order_id":"2427","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-01 19:28:39"},{"payment_id":"1541","order_id":"2428","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-11-01 19:28:44"},{"payment_id":"1542","order_id":"2428","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-01 19:30:40"},{"payment_id":"1543","order_id":"2429","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-01 12:49:16"},{"payment_id":"1544","order_id":"2430","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-11-01 21:17:11"},{"payment_id":"1545","order_id":"2430","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-11-01 21:18:15"},{"payment_id":"1546","order_id":"2431","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-01 16:28:57"},{"payment_id":"1547","order_id":"2433","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-11-02 11:35:41"},{"payment_id":"1548","order_id":"2433","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-11-02 11:37:24"},{"payment_id":"1549","order_id":"2435","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-02 18:06:36"},{"payment_id":"1550","order_id":"2436","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-02 20:06:25"},{"payment_id":"1551","order_id":"2439","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-02 17:44:09"},{"payment_id":"1552","order_id":"2441","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-02 19:48:41"},{"payment_id":"1553","order_id":"2442","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-11-02 11:50:19"},{"payment_id":"1554","order_id":"2442","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-02 11:51:51"},{"payment_id":"1555","order_id":"2443","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-02 19:52:04"},{"payment_id":"1556","order_id":"2444","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-11-02 14:00:14"},{"payment_id":"1557","order_id":"2445","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-02 19:27:39"},{"payment_id":"1558","order_id":"2446","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-11-03 15:46:33"},{"payment_id":"1559","order_id":"2447","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-03 20:42:27"},{"payment_id":"1560","order_id":"2450","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-11-03 21:36:09"},{"payment_id":"1561","order_id":"2450","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-11-03 21:37:40"},{"payment_id":"1562","order_id":"2451","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-11-03 11:14:45"},{"payment_id":"1563","order_id":"2451","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-03 11:15:40"},{"payment_id":"1564","order_id":"2452","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-03 13:19:42"},{"payment_id":"1565","order_id":"2454","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-11-03 13:33:55"},{"payment_id":"1566","order_id":"2459","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-03 11:44:27"},{"payment_id":"1567","order_id":"2460","payment_method":"CREDIT_CARD","status":"FAILED","paid_at":"2026-11-03 14:49:52"},{"payment_id":"1568","order_id":"2460","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-11-03 14:51:08"},{"payment_id":"1569","order_id":"2462","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-11-03 17:03:36"},{"payment_id":"1570","order_id":"2463","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-11-03 18:59:48"},{"payment_id":"1571","order_id":"2466","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-11-03 12:37:43"},{"payment_id":"1572","order_id":"2467","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-11-03 18:39:10"},{"payment_id":"1573","order_id":"2469","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-03 20:42:37"},{"payment_id":"1574","order_id":"2470","payment_method":"ALIPAY","status":"SUCCESS","paid_at":"2026-11-03 11:21:27"},{"payment_id":"1575","order_id":"2479","payment_method":"CASH","status":"SUCCESS","paid_at":"2026-11-04 20:28:40"},{"payment_id":"1576","order_id":"2481","payment_method":"CREDIT_CARD","status":"SUCCESS","paid_at":"2026-11-04 12:43:07"},{"payment_id":"1577","order_id":"2488","payment_method":"OCTOPUS","status":"SUCCESS","paid_at":"2026-11-04 16:56:49"}]};
+
+// ============================================================
+//  工具
+// ============================================================
+const $ = id => document.getElementById(id);
+const money = n => '$' + Number(n || 0).toFixed(2);
+const nowStr = () => {
+  const d = new Date();
+  const p = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+
+// ============================================================
+//  「資料庫」層：用 localStorage 模擬
+// ============================================================
+const DBKEY = 'restaurant_demo_v1';
+let db = null;
+
+function loadDB() {
+  const s = localStorage.getItem(DBKEY);
+  if (s) { try { db = JSON.parse(s); return; } catch(e){} }
+  resetDB();
+}
+function saveDB() { localStorage.setItem(DBKEY, JSON.stringify(db)); }
+function resetDB() {
+  db = JSON.parse(JSON.stringify(SEED));
+  saveDB();
+}
+function T(name) { return db[name] || []; }
+
+// ---- SQL 追蹤 ----
+let sqlLog = [];
+function logSQL(sql, params, note) {
+  sqlLog.unshift({ sql, params: params || null, note: note || '', t: new Date().toLocaleTimeString('zh-HK') });
+  if (sqlLog.length > 60) sqlLog.pop();
+}
+
+// ---- 稽核 ----
+let audit = [];
+function logAudit(action, table, detail) {
+  audit.unshift(`[${nowStr()}] role=${state.role||'guest'} action=${action} table=${table} | ${detail}`);
+  if (audit.length > 100) audit.pop();
+}
+
+// ============================================================
+//  狀態
+// ============================================================
+const state = {
+  role: null,
+  cart: [],
+  dbTable: 'ORDER',
+  dbPage: 1,
+  pageSize: 25,
+};
+
+const ROLE_NAMES = { MGR:'經理', KITCHEN:'廚房', COUNTER:'前檯', CUSTOMER:'顧客' };
+const ROLE_EMPS = { MGR:'EMP-001', KITCHEN:'EMP-002', COUNTER:'EMP-003', CUSTOMER:null };
+
+const TABS = [
+  { id:'dashboard', name:'總覽',       roles:['MGR','KITCHEN','COUNTER','CUSTOMER'] },
+  { id:'order',     name:'落單',       roles:['MGR','COUNTER','CUSTOMER'] },
+  { id:'kitchen',   name:'廚房出餐',   roles:['MGR','KITCHEN'] },
+  { id:'report',    name:'報表分析',   roles:['MGR'] },
+  { id:'db',        name:'資料庫瀏覽', roles:['MGR','KITCHEN','COUNTER','CUSTOMER'] },
+  { id:'perm',      name:'權限稽核',   roles:['MGR','KITCHEN','COUNTER','CUSTOMER'] },
+  { id:'sql',       name:'SQL 追蹤',   roles:['MGR','KITCHEN','COUNTER','CUSTOMER'] },
+];
+
+// ============================================================
+//  登入 / 登出
+// ============================================================
+function login(role) {
+  state.role = role;
+  logAudit('LOGIN', 'EMPLOYEE', `角色 ${role} 登入成功`);
+  logSQL("SELECT employee_id, role, is_active FROM EMPLOYEE WHERE employee_id = ?",
+         [ROLE_EMPS[role] || '-'], '登入：查 EMPLOYEE 確認員工在職');
+  $('pageLogin').style.display = 'none';
+  $('mainWrap').style.display = 'block';
+  $('userName').textContent = ROLE_NAMES[role];
+  $('userRole').textContent = role;
+  buildTabs();
+  go('dashboard');
+}
+
+function logout() {
+  logAudit('LOGOUT', 'EMPLOYEE', '登出');
+  state.role = null;
+  state.cart = [];
+  $('mainWrap').style.display = 'none';
+  $('pageLogin').style.display = 'block';
+}
+
+function buildTabs() {
+  const box = $('tabs');
+  box.innerHTML = '';
+  TABS.filter(t => t.roles.includes(state.role)).forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'tab';
+    b.textContent = t.name;
+    b.dataset.id = t.id;
+    b.onclick = () => go(t.id);
+    box.appendChild(b);
+  });
+}
+
+const PAGE_IDS = {
+  dashboard:'pageDashboard', order:'pageOrder', kitchen:'pageKitchen',
+  report:'pageReport', db:'pageDB', perm:'pagePerm', sql:'pageSQL'
+};
+function go(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  const el = $(PAGE_IDS[id]);
+  if (el) el.classList.add('active');
+  document.querySelectorAll('.tab').forEach(b => {
+    b.classList.toggle('active', b.dataset.id === id);
+  });
+  if (id === 'dashboard') renderDashboard();
+  if (id === 'order') renderOrder();
+  if (id === 'kitchen') renderKitchen();
+  if (id === 'report') renderReport();
+  if (id === 'db') renderDB();
+  if (id === 'perm') renderPerm();
+  if (id === 'sql') renderSQL();
+}
+
+// ============================================================
+//  總覽
+// ============================================================
+function renderDashboard() {
+  const orders = T('ORDER');
+  const done = orders.filter(o => o.status === 'COMPLETED');
+  const pend = orders.filter(o => o.status === 'PENDING').length;
+  const ready = orders.filter(o => o.status === 'READY').length;
+  const revenue = done.reduce((s,o) => s + Number(o.total_amount||0), 0);
+  const low = T('INGREDIENT').filter(i =>
+    Number(i.stock_quantity) <= Number(i.reorder_level));
+
+  $('dashSub').textContent =
+    `歡迎，${ROLE_NAMES[state.role]}。資料庫共 ${orders.length} 張訂單。`;
+
+  $('dashStats').innerHTML = `
+    <div class="stat" style="border-color:#2B6CB0">
+      <div class="k">訂單總數</div><div class="v">${orders.length}</div></div>
+    <div class="stat" style="border-color:#2F855A">
+      <div class="k">營業額</div><div class="v">${money(revenue).replace('$','')}<span class="u">HKD</span></div></div>
+    <div class="stat" style="border-color:#B7791F">
+      <div class="k">待製作 / 可取餐</div><div class="v">${pend} <span class="u">/ ${ready}</span></div></div>
+    <div class="stat" style="border-color:#9B2C2C">
+      <div class="k">缺貨食材</div><div class="v">${low.length}</div></div>`;
+
+  logSQL("SELECT o.order_id, o.queue_number, o.status, c.phone_number, e.employee_id, o.total_amount, o.created_at FROM `ORDER` o INNER JOIN CUSTOMER c ON o.customer_id=c.customer_id INNER JOIN EMPLOYEE e ON o.employee_id=e.employee_id ORDER BY o.created_at DESC LIMIT 12",
+         null, '總覽：最近訂單（3 表 JOIN）');
+
+  // 最近訂單
+  const recent = [...orders].sort((a,b) =>
+    String(b.created_at).localeCompare(String(a.created_at))).slice(0,12);
+  let h = `<tr><th>單號</th><th>取餐號</th><th>狀態</th><th>類型</th>
+           <th class="num">金額</th><th>顧客</th><th>員工</th><th>時間</th></tr>`;
+  recent.forEach(o => {
+    const c = T('CUSTOMER').find(x => x.customer_id === o.customer_id);
+    h += `<tr>
+      <td class="pk">#${o.order_id}</td>
+      <td class="mono">${o.queue_number}</td>
+      <td>${statusBadge(o.status)}</td>
+      <td>${o.is_takeaway === '1' ? '外賣' : '堂食'}</td>
+      <td class="num">${money(o.total_amount)}</td>
+      <td class="mono">${c ? c.phone_number : '—'}</td>
+      <td class="mono">${o.employee_id}</td>
+      <td class="mono" style="font-size:12px">${o.created_at}</td></tr>`;
+  });
+  $('dashOrders').innerHTML = h;
+
+  // 缺貨
+  logSQL("SELECT i.ingredient_name, i.stock_quantity, i.reorder_level, s.supplier_name, s.contact_phone FROM INGREDIENT i INNER JOIN SUPPLIER s ON i.supplier_id=s.supplier_id WHERE i.stock_quantity <= i.reorder_level",
+         null, '缺貨警示（2 表 JOIN）');
+
+  let h2 = `<tr><th>食材</th><th class="num">現存</th><th class="num">警示線</th>
+            <th>供應商</th><th>電話</th></tr>`;
+  if (low.length === 0) {
+    h2 += `<tr><td colspan="5" style="text-align:center;color:#A0AEC0;padding:20px">目前沒有缺貨食材</td></tr>`;
+  }
+  low.forEach(i => {
+    const s = T('SUPPLIER').find(x => x.supplier_id === i.supplier_id);
+    h2 += `<tr>
+      <td>${i.ingredient_name}</td>
+      <td class="num" style="color:#9B2C2C;font-weight:700">${i.stock_quantity}</td>
+      <td class="num">${i.reorder_level}</td>
+      <td>${s ? s.supplier_name : '—'}</td>
+      <td class="mono">${s ? s.contact_phone : '—'}</td></tr>`;
+  });
+  $('dashLow').innerHTML = h2;
+}
+
+function statusBadge(s) {
+  const map = {
+    PENDING:['b-pend','待製作'], READY:['b-ready','可取餐'],
+    COMPLETED:['b-done','已完成'], CANCELLED:['b-cancel','已取消'],
+    SUCCESS:['b-ok','成功'], FAILED:['b-fail','失敗'], REFUNDED:['b-refund','退款']
+  };
+  const [cls, txt] = map[s] || ['b-gray', s];
+  return `<span class="b ${cls}">${txt}</span>`;
+}
+
+// ============================================================
+//  落單
+// ============================================================
+function renderOrder() {
+  const items = T('MENU_ITEM').filter(m => m.is_available === '1');
+  logSQL("SELECT item_id, item_name, unit_price FROM MENU_ITEM WHERE is_available = 1",
+         null, '落單：讀取可售餐點');
+
+  let h = '';
+  items.forEach(m => {
+    h += `<div style="display:flex;justify-content:space-between;align-items:center;
+                     padding:9px 0;border-bottom:1px solid #EDF2F7">
+      <div>
+        <div style="font-weight:600">${m.item_name}</div>
+        <div style="font-size:12px;color:#718096" class="mono">${m.item_id}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-weight:700;color:#1A365D">${money(m.unit_price)}</span>
+        <button class="btn btn-sm btn-ghost" onclick="addCart('${m.item_id}')">＋</button>
+      </div></div>`;
+  });
+  $('menuList').innerHTML = h;
+  renderCart();
+}
+
+function addCart(itemId) {
+  const m = T('MENU_ITEM').find(x => x.item_id === itemId);
+  if (!m) return;
+  const c = state.cart.find(x => x.item_id === itemId);
+  if (c) c.qty++;
+  else state.cart.push({ item_id:itemId, name:m.item_name, price:Number(m.unit_price), qty:1 });
+  renderCart();
+}
+
+function removeCart(itemId) {
+  const i = state.cart.findIndex(x => x.item_id === itemId);
+  if (i >= 0) {
+    state.cart[i].qty--;
+    if (state.cart[i].qty <= 0) state.cart.splice(i,1);
+  }
+  renderCart();
+}
+
+function renderCart() {
+  if (state.cart.length === 0) {
+    $('cartBox').innerHTML = `<p style="color:#A0AEC0;padding:20px 0;text-align:center">尚未選擇餐點</p>`;
+    $('cartTotal').textContent = '$0.00';
+    return;
+  }
+  let h = '', total = 0;
+  state.cart.forEach(c => {
+    const sub = c.price * c.qty;
+    total += sub;
+    h += `<div style="display:flex;justify-content:space-between;align-items:center;
+                     padding:8px 0;border-bottom:1px solid #EDF2F7">
+      <div style="flex:1">
+        <div style="font-weight:600;font-size:13px">${c.name}</div>
+        <div style="font-size:11.5px;color:#718096">${money(c.price)} × ${c.qty}</div>
+      </div>
+      <span style="font-weight:700;margin:0 10px">${money(sub)}</span>
+      <button class="btn btn-sm btn-ghost" style="padding:3px 9px" onclick="removeCart('${c.item_id}')">－</button>
+    </div>`;
+  });
+  $('cartBox').innerHTML = h;
+  $('cartTotal').textContent = money(total);
+}
+
+function placeOrder() {
+  if (state.cart.length === 0) { alert('請先選擇餐點'); return; }
+
+  // ---- 模擬交易開始 ----
+  logSQL("START TRANSACTION", null, '交易開始');
+  logAudit('CREATE', 'ORDER', `建立訂單，共 ${state.cart.length} 項餐點`);
+
+  const orders = T('ORDER');
+  const maxId = orders.reduce((m,o) => Math.max(m, Number(o.order_id)), 1000);
+  const orderId = maxId + 1;
+  const queueSeq = orders.length + 1;
+  const queue = 'Z' + String(queueSeq).padStart(4,'0');
+  const total = state.cart.reduce((s,c) => s + c.price * c.qty, 0);
+  const takeaway = $('ordTakeaway').value;
+
+  const newOrder = {
+    order_id: String(orderId),
+    customer_id: '1',
+    employee_id: ROLE_EMPS[state.role] || 'EMP-003',
+    promo_id: null,
+    queue_number: queue,
+    is_takeaway: takeaway,
+    status: 'PENDING',
+    total_amount: total.toFixed(2),
+    created_at: nowStr()
+  };
+  db.ORDER.push(newOrder);
+  logSQL("INSERT INTO `ORDER` (customer_id, employee_id, promo_id, queue_number, is_takeaway, status, total_amount, created_at) VALUES (?, ?, NULL, ?, ?, 'PENDING', ?, NOW())",
+         [newOrder.customer_id, newOrder.employee_id, queue, takeaway, total.toFixed(2)],
+         '寫入訂單主檔');
+
+  // ---- 明細 ----
+  const details = T('ORDER_DETAIL');
+  let maxDetail = details.reduce((m,d) => Math.max(m, Number(d.detail_id)), 0);
+  const notes = $('ordNotes').value.trim();
+  state.cart.forEach(c => {
+    maxDetail++;
+    details.push({
+      detail_id: String(maxDetail),
+      order_id: String(orderId),
+      item_id: c.item_id,
+      quantity: String(c.qty),
+      snapshot_price: c.price.toFixed(2),
+      notes: notes || null
+    });
+    logSQL("INSERT INTO ORDER_DETAIL (order_id, item_id, quantity, snapshot_price, notes) VALUES (?, ?, ?, ?, ?)",
+           [orderId, c.item_id, c.qty, c.price.toFixed(2), notes || 'NULL'],
+           '寫入明細（含價格快照）');
+  });
+
+  // ---- 扣庫存（依 BOM）----
+  const recipes = T('RECIPE');
+  const ingredients = T('INGREDIENT');
+  const used = {};
+  state.cart.forEach(c => {
+    recipes.filter(r => r.item_id === c.item_id).forEach(r => {
+      used[r.ingredient_id] = (used[r.ingredient_id] || 0) + Number(r.dosage) * c.qty;
+    });
+  });
+  Object.keys(used).forEach(ingId => {
+    const ing = ingredients.find(x => x.ingredient_id === ingId);
+    if (ing) {
+      ing.stock_quantity = (Number(ing.stock_quantity) - used[ingId]).toFixed(3);
+      logSQL("UPDATE INGREDIENT SET stock_quantity = stock_quantity - ? WHERE ingredient_id = ?",
+             [used[ingId].toFixed(3), ingId], `扣減庫存 ${ing.ingredient_name}`);
+    }
+  });
+
+  logSQL("COMMIT", null, '交易提交，訂單正式成立');
+  saveDB();
+
+  state.cart = [];
+  renderCart();
+  renderOrder();
+
+  $('orderResult').style.display = 'block';
+  $('orderResult').innerHTML = `
+    <div class="flash flash-ok">✓ 落單成功！</div>
+    <div style="text-align:center;padding:14px 0">
+      <div style="font-size:12px;color:#718096">取餐號</div>
+      <div style="font-size:38px;font-weight:700;color:#1A365D;letter-spacing:3px">${queue}</div>
+      <div style="font-size:13px;color:#4A5568;margin-top:6px">訂單編號 #${orderId}　金額 ${money(total)}</div>
+    </div>
+    <p style="font-size:12px;color:#718096;line-height:1.7;margin-top:10px">
+      本筆訂單已在模擬交易中完成：寫入 ORDER → 寫入 ORDER_DETAIL（含價格快照）
+      → 依 RECIPE 配方扣減 INGREDIENT 庫存 → COMMIT。
+    </p>`;
+}
+
+// ============================================================
+//  廚房
+// ============================================================
+function renderKitchen() {
+  const orders = T('ORDER')
+    .filter(o => o.status === 'PENDING' || o.status === 'READY')
+    .sort((a,b) => String(a.created_at).localeCompare(String(b.created_at)));
+
+  logSQL("SELECT order_id, queue_number, is_takeaway, created_at FROM `ORDER` WHERE status IN ('PENDING','READY') ORDER BY created_at ASC",
+         null, '廚房：FIFO 待處理清單');
+
+  if (orders.length === 0) {
+    $('kitchenList').innerHTML = `<div class="card" style="text-align:center;color:#A0AEC0;padding:50px">
+      🎉 目前沒有待處理的訂單</div>`;
+    return;
+  }
+
+  let h = '';
+  orders.forEach(o => {
+    const dets = T('ORDER_DETAIL').filter(d => d.order_id === o.order_id);
+    const emp = T('EMPLOYEE').find(e => e.employee_id === o.employee_id);
+    let itemsH = '';
+    dets.forEach(d => {
+      const m = T('MENU_ITEM').find(x => x.item_id === d.item_id);
+      itemsH += `<div class="it">
+        <span>${m ? m.item_name : d.item_id} × ${d.quantity}
+          ${d.notes ? `<span style="color:#B7791F;font-size:12px">（${d.notes}）</span>` : ''}</span>
+        <span class="mono" style="color:#718096">${money(Number(d.snapshot_price) * Number(d.quantity))}</span>
+      </div>`;
+    });
+    const btn = o.status === 'PENDING'
+      ? `<button class="btn btn-sm btn-green" onclick="advance(${o.order_id})">標記為可取餐</button>`
+      : `<button class="btn btn-sm btn-amber" onclick="completeOrder(${o.order_id})">顧客已取餐</button>`;
+
+    h += `<div class="order-card" style="border-color:${o.status==='PENDING'?'#B7791F':'#2B6CB0'}">
+      <div class="order-head">
+        <div>
+          <div class="qnum">${o.queue_number}</div>
+          <div class="order-meta">#${o.order_id}　
+            ${o.is_takeaway === '1' ? '外賣' : '堂食'}　
+            ${o.created_at}　員工 ${o.employee_id}</div>
+        </div>
+        <div style="text-align:right">
+          ${statusBadge(o.status)}
+          <div style="margin-top:8px">${btn}</div>
+        </div>
+      </div>
+      <div class="items">${itemsH}</div>
+      <div style="text-align:right;margin-top:10px;padding-top:10px;border-top:1px dashed #E2E8F0">
+        <span style="font-size:12px;color:#718096">總額 </span>
+        <span style="font-size:17px;font-weight:700;color:#2F855A">${money(o.total_amount)}</span>
+      </div>
+    </div>`;
+  });
+  $('kitchenList').innerHTML = h;
+}
+
+function advance(orderId) {
+  const o = T('ORDER').find(x => Number(x.order_id) === Number(orderId));
+  if (!o) return;
+  o.status = 'READY';
+  logSQL("UPDATE `ORDER` SET status = 'READY' WHERE order_id = ?",
+         [orderId], '廚房：出餐完成');
+  logAudit('UPDATE', 'ORDER', `訂單 #${orderId} 狀態改為 READY`);
+  saveDB();
+  renderKitchen();
+}
+
+function completeOrder(orderId) {
+  const o = T('ORDER').find(x => Number(x.order_id) === Number(orderId));
+  if (!o) return;
+  o.status = 'COMPLETED';
+  logSQL("UPDATE `ORDER` SET status = 'COMPLETED' WHERE order_id = ?",
+         [orderId], '顧客取餐完成');
+  logSQL("INSERT INTO PAYMENT (order_id, payment_method, status, paid_at) VALUES (?, 'CASH', 'SUCCESS', NOW())",
+         [orderId], '建立支付記錄');
+  logAudit('UPDATE', 'ORDER', `訂單 #${orderId} 完成取餐`);
+  saveDB();
+  renderKitchen();
+}
+
+// ============================================================
+//  報表
+// ============================================================
+function renderReport() {
+  const orders = T('ORDER');
+  const details = T('ORDER_DETAIL');
+  const items = T('MENU_ITEM');
+  const promos = T('PROMOTION_RULE');
+  const done = orders.filter(o => o.status === 'COMPLETED');
+
+  // ① 促銷成效（LEFT JOIN）
+  logSQL("SELECT p.promo_name, COUNT(o.order_id) AS used, COALESCE(SUM(o.total_amount),0) AS revenue FROM PROMOTION_RULE p LEFT JOIN `ORDER` o ON p.promo_id=o.promo_id AND o.status='COMPLETED' GROUP BY p.promo_id ORDER BY used DESC",
+         null, '報表：促銷成效（LEFT JOIN 保留未使用的促銷）');
+  let h = `<tr><th>促銷活動</th><th class="num">使用次數</th><th class="num">帶動營業額</th></tr>`;
+  promos.forEach(p => {
+    const os = done.filter(o => o.promo_id === p.promo_id);
+    const rev = os.reduce((s,o) => s + Number(o.total_amount||0), 0);
+    h += `<tr><td>${p.promo_name}</td>
+      <td class="num">${os.length}</td>
+      <td class="num">${money(rev)}</td></tr>`;
+  });
+  $('repPromo').innerHTML = h;
+
+  // ② 熱門排行
+  logSQL("SELECT m.item_name, SUM(d.quantity) AS qty, SUM(d.quantity*d.snapshot_price) AS revenue FROM ORDER_DETAIL d INNER JOIN MENU_ITEM m ON d.item_id=m.item_id GROUP BY m.item_id ORDER BY revenue DESC LIMIT 12",
+         null, '報表：熱門餐點排行');
+  const rank = {};
+  details.forEach(d => {
+    const k = d.item_id;
+    if (!rank[k]) rank[k] = { qty:0, rev:0 };
+    rank[k].qty += Number(d.quantity);
+    rank[k].rev += Number(d.quantity) * Number(d.snapshot_price);
+  });
+  const rk = Object.keys(rank).map(k => {
+    const m = items.find(x => x.item_id === k);
+    return { name: m ? m.item_name : k, ...rank[k] };
+  }).sort((a,b) => b.rev - a.rev).slice(0,12);
+
+  let h2 = `<tr><th>#</th><th>餐點</th><th class="num">售出份數</th><th class="num">營收</th></tr>`;
+  rk.forEach((r,i) => {
+    h2 += `<tr><td>${i+1}</td><td>${r.name}</td>
+      <td class="num">${r.qty}</td><td class="num">${money(r.rev)}</td></tr>`;
+  });
+  $('repRank').innerHTML = h2;
+
+  // ③ 每日營業額
+  logSQL("SELECT DATE(created_at) AS d, COUNT(*) AS cnt, SUM(total_amount) AS revenue FROM `ORDER` WHERE status='COMPLETED' GROUP BY DATE(created_at) ORDER BY d DESC LIMIT 20",
+         null, '報表：每日營業額');
+  const daily = {};
+  done.forEach(o => {
+    const d = String(o.created_at).slice(0,10);
+    if (!daily[d]) daily[d] = { cnt:0, rev:0 };
+    daily[d].cnt++;
+    daily[d].rev += Number(o.total_amount||0);
+  });
+  const dk = Object.keys(daily).sort().reverse().slice(0,20);
+  const maxRev = Math.max(...dk.map(k => daily[k].rev), 1);
+
+  let h3 = `<tr><th>日期</th><th class="num">訂單數</th><th class="num">營業額</th><th>分佈</th></tr>`;
+  dk.forEach(k => {
+    const d = daily[k];
+    const pct = Math.round(d.rev / maxRev * 100);
+    h3 += `<tr><td class="mono">${k}</td>
+      <td class="num">${d.cnt}</td>
+      <td class="num">${money(d.rev)}</td>
+      <td><div style="height:14px;background:#EBF4FF;border-radius:7px;overflow:hidden;min-width:120px">
+        <div style="height:100%;width:${pct}%;background:#2B6CB0"></div></div></td></tr>`;
+  });
+  $('repDaily').innerHTML = h3;
+
+  // ④ 樞紐分析（CASE WHEN）
+  logSQL("SELECT COUNT(*) AS total, SUM(CASE WHEN status='PENDING' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN status='READY' THEN 1 ELSE 0 END) AS ready, SUM(CASE WHEN status='COMPLETED' THEN 1 ELSE 0 END) AS completed, SUM(CASE WHEN status='CANCELLED' THEN 1 ELSE 0 END) AS cancelled FROM `ORDER`",
+         null, '報表：CASE WHEN 樞紐分析');
+  const st = {};
+  orders.forEach(o => st[o.status] = (st[o.status]||0)+1);
+  $('repPivot').innerHTML = `
+    <div class="stat" style="border-color:#2D3748"><div class="k">總訂單</div>
+      <div class="v">${orders.length}</div></div>
+    <div class="stat" style="border-color:#B7791F"><div class="k">待製作</div>
+      <div class="v">${st.PENDING||0}</div></div>
+    <div class="stat" style="border-color:#2B6CB0"><div class="k">可取餐</div>
+      <div class="v">${st.READY||0}</div></div>
+    <div class="stat" style="border-color:#2F855A"><div class="k">已完成</div>
+      <div class="v">${st.COMPLETED||0}</div></div>
+    <div class="stat" style="border-color:#9B2C2C"><div class="k">已取消</div>
+      <div class="v">${st.CANCELLED||0}</div></div>`;
+}
+
+// ============================================================
+//  資料庫瀏覽
+// ============================================================
+const DB_TABLES = [
+  ['PERMISSION','權限','#6B46C1','premission_id'],
+  ['EMPLOYEE','員工','#B7791F','employee_id'],
+  ['CUSTOMER','顧客','#B7791F','customer_id'],
+  ['SUPPLIER','供應商','#2C7A7B','supplier_id'],
+  ['INGREDIENT','食材','#2C7A7B','ingredient_id'],
+  ['MENU_ITEM','餐點','#2C7A7B','item_id'],
+  ['PROMOTION_RULE','促銷','#2C7A7B','promo_id'],
+  ['RECIPE','配方','#2C7A7B','recipe_id'],
+  ['ORDER','訂單','#2B6CB0','order_id'],
+  ['ORDER_DETAIL','訂單明細','#2B6CB0','detail_id'],
+  ['PAYMENT','支付','#2B6CB0','payment_id'],
+];
+
+function renderDB() {
+  // 側欄
+  let h = `<div class="h">資料表</div>`;
+  DB_TABLES.forEach(([t, cn, color]) => {
+    const n = T(t).length;
+    h += `<a href="#" class="${state.dbTable===t?'on':''}" onclick="pickTable('${t}');return false">
+      <span><span class="dot" style="background:${color}"></span>${cn}</span>
+      <span class="cnt">${n}</span></a>`;
+  });
+  $('dbSide').innerHTML = h;
+
+  const t = state.dbTable;
+  const rows = T(t);
+  const meta = DB_TABLES.find(x => x[0]===t) || ['','—','#666',''];
+  const cols = rows.length > 0 ? Object.keys(rows[0]) : [];
+
+  logSQL(`SELECT * FROM \`${t}\` LIMIT ${state.pageSize} OFFSET ${(state.dbPage-1)*state.pageSize}`,
+         null, `資料庫瀏覽：${meta[1]}`);
+
+  $('dbInfo').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div style="font-size:18px;font-weight:700;color:#1A365D">
+          ${meta[1]} <span class="mono" style="color:#A0AEC0;font-weight:400;font-size:14px">(${t})</span>
+        </div>
+        <div style="font-size:12.5px;color:#718096;margin-top:3px">
+          ${cols.length} 個欄位　·　${rows.length} 筆資料　·　主鍵 <span class="mono">${meta[3]}</span>
+        </div>
+      </div>
+      <div>
+        <button class="btn btn-sm btn-ghost" onclick="exportTable('${t}')">匯出 CSV</button>
+      </div>
+    </div>`;
+
+  // 分頁
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / state.pageSize));
+  if (state.dbPage > pages) state.dbPage = 1;
+  const start = (state.dbPage - 1) * state.pageSize;
+  const pageRows = rows.slice(start, start + state.pageSize);
+
+  // 表頭
+  let th = '<tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr>';
+  // 資料
+  let tb = '';
+  if (pageRows.length === 0) {
+    tb = `<tr><td colspan="${cols.length}" style="text-align:center;color:#A0AEC0;padding:26px">此表目前沒有資料</td></tr>`;
+  }
+  pageRows.forEach(r => {
+    tb += '<tr>' + cols.map(c => {
+      let v = r[c];
+      let cls = '';
+      if (meta[3] === c) cls = 'pk';
+      else if (c.endsWith('_id') && c !== meta[3]) cls = 'fk';
+      if (v === null || v === undefined || v === '') {
+        return `<td class="null">NULL</td>`;
+      }
+      if (c === 'status' && ['PENDING','READY','COMPLETED','CANCELLED','SUCCESS','FAILED','REFUNDED'].includes(v)) {
+        return `<td>${statusBadge(v)}</td>`;
+      }
+      if (['total_amount','unit_price','stock_quantity','dosage','discount_value','snapshot_price','reorder_level'].includes(c)) {
+        return `<td class="num ${cls}">${v}</td>`;
+      }
+      return `<td class="${cls}">${v}</td>`;
+    }).join('') + '</tr>';
+  });
+  $('dbTable').innerHTML = th + tb;
+
+  // 分頁按鈕
+  let pg = `<span style="color:#718096;margin-right:10px">共 ${total} 筆，第 ${state.dbPage}/${pages} 頁</span>`;
+  pg += `<button onclick="dbPageGo(1)" ${state.dbPage<=1?'disabled':''}>«</button>`;
+  pg += `<button onclick="dbPageGo(${state.dbPage-1})" ${state.dbPage<=1?'disabled':''}>‹</button>`;
+  const s0 = Math.max(1, state.dbPage-2), e0 = Math.min(pages, s0+4);
+  for (let i=s0; i<=e0; i++) {
+    pg += `<button class="${i===state.dbPage?'cur':''}" onclick="dbPageGo(${i})">${i}</button>`;
+  }
+  pg += `<button onclick="dbPageGo(${state.dbPage+1})" ${state.dbPage>=pages?'disabled':''}>›</button>`;
+  pg += `<button onclick="dbPageGo(${pages})" ${state.dbPage>=pages?'disabled':''}>»</button>`;
+  $('dbPager').innerHTML = pg;
+}
+
+function pickTable(t) { state.dbTable = t; state.dbPage = 1; renderDB(); }
+function dbPageGo(n) { state.dbPage = n; renderDB(); }
+
+function exportTable(t) {
+  const rows = T(t);
+  if (rows.length === 0) { alert('沒有資料可匯出'); return; }
+  const cols = Object.keys(rows[0]);
+  let csv = '\uFEFF' + cols.join(',') + '\n';
+  rows.forEach(r => {
+    csv += cols.map(c => {
+      const v = r[c] === null || r[c] === undefined ? '' : String(r[c]);
+      return '"' + v.replace(/"/g,'""') + '"';
+    }).join(',') + '\n';
+  });
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = t + '.csv';
+  a.click();
+}
+
+// ============================================================
+//  權限
+// ============================================================
+function renderPerm() {
+  const roleMap = { MGR:'Manager', KITCHEN:'Kitchen', COUNTER:'Counter', CUSTOMER:'Member' };
+  const rn = roleMap[state.role];
+  const p = T('PERMISSION').find(x => x.role_name === rn);
+
+  logSQL("SELECT * FROM PERMISSION WHERE role_name = ? LIMIT 1", [rn],
+         '權限：讀取本角色的權限設定');
+
+  const LABELS = [
+    ['can_place_order','允許落單'],
+    ['can_view_history','查閱歷史訂單'],
+    ['can_use_promo','使用促銷'],
+    ['can_view_sales','查看營業額'],
+    ['can_update_order','更新出餐狀態'],
+    ['can_modify_menu','修改菜單'],
+    ['can_manage_stock','管理庫存'],
+  ];
+
+  let h = `<div class="flash flash-info" style="margin-bottom:14px">
+    目前角色：<b>${ROLE_NAMES[state.role]}（${state.role}）</b>
+    　權限組：<b>${p ? p.role_name : '—'}</b>
+    　（${p ? p.premission_id : '—'}）</div>`;
+  LABELS.forEach(([col, label]) => {
+    const on = p && p[col] === '1';
+    h += `<div class="perm-row">
+      <span>${label} <span class="mono" style="color:#A0AEC0;font-size:11.5px">${col}</span></span>
+      <span class="${on?'yes':'no'}">${on?'✓ 允許':'✗ 不允許'}</span></div>`;
+  });
+  $('permBox').innerHTML = h;
+
+  // PERMISSION 表
+  logSQL("SELECT premission_id, role_name, can_place_order, can_view_sales, can_update_order, can_modify_menu, can_manage_stock FROM PERMISSION",
+         null, '權限：讀取全部角色');
+  let h2 = `<tr><th>ID</th><th>角色</th><th>落單</th><th>看營業額</th>
+            <th>改狀態</th><th>改菜單</th><th>管庫存</th></tr>`;
+  T('PERMISSION').forEach(x => {
+    const tick = v => v === '1'
+      ? '<span class="yes">✓</span>' : '<span class="no">✗</span>';
+    h2 += `<tr><td class="pk mono">${x.premission_id}</td><td>${x.role_name}</td>
+      <td>${tick(x.can_place_order)}</td><td>${tick(x.can_view_sales)}</td>
+      <td>${tick(x.can_update_order)}</td><td>${tick(x.can_modify_menu)}</td>
+      <td>${tick(x.can_manage_stock)}</td></tr>`;
+  });
+  $('permTable').innerHTML = h2;
+
+  // 稽核
+  if (audit.length === 0) {
+    $('auditLog').innerHTML = '<div class="ms">尚無記錄，請操作其他功能。</div>';
+  } else {
+    $('auditLog').innerHTML = audit.map(l =>
+      `<div style="color:#9AE6B4;white-space:pre-wrap">${l}</div>`).join('');
+  }
+}
+
+// ============================================================
+//  SQL 追蹤
+// ============================================================
+function renderSQL() {
+  if (sqlLog.length === 0) {
+    $('sqlLog').innerHTML = '<div class="ms">尚無記錄，請操作其他功能。</div>';
+    return;
+  }
+  $('sqlLog').innerHTML = sqlLog.map((x,i) => {
+    let prm = '';
+    if (x.params && x.params.length) {
+      prm = `<div class="prm">參數：${x.params.map(p => JSON.stringify(p)).join(', ')}</div>`;
+    }
+    return `<div style="margin-bottom:12px">
+      <div class="lbl">${i+1}. ${x.note}</div>
+      <div class="sql">${escapeHtml(x.sql)}</div>
+      ${prm}
+      <div class="ms">${x.t}</div>
+    </div>`;
+  }).join('');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function clearSqlLog() { sqlLog = []; renderSQL(); }
+
+// ============================================================
+//  啟動
+// ============================================================
+loadDB();
+// 每次開啟都重置為初始資料（避免測試殘留）
+resetDB();
+</script>
+</body>
+</html>
